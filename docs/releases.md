@@ -74,9 +74,12 @@ incompatible hardware fails explicitly. Automatic Windows processing prefers
 eligible Vulkan devices and otherwise selects CPU. Vulkan uses host frames and
 readback; `--backend cpu` selects CPU processing explicitly.
 The profile includes software H.264/HEVC/VP8/VP9/MPEG-4 Part 2 video decoding
-and MP4-compatible compressed audio passthrough. Both platform recipes enable
-MP4, Matroska/WebM and AVI demuxers. Input extension alone does not qualify all
-contained codecs or colors; see [input format scope](../README.md#input-formats). It has no software AV1 decoder,
+and target-muxer-compatible compressed audio passthrough. Both platform recipes
+enable MP4, Matroska/WebM and AVI demuxers and MP4/Matroska muxers.
+Select output by the `.mp4` or `.mkv` destination extension; the GUI suggests
+MP4 and H.264 8-bit remains the default encoding for both containers.
+Subtitles and attachments are not copied. Input extension alone does not
+qualify all contained codecs or colors; see [input format scope](../README.md#input-formats). It has no software AV1 decoder,
 HEVC/AV1 encoder, hardware decoding, 10-bit output, HDR output/conversion or
 VAAPI/DRM/DMA-BUF interop. The default built-in font and explicit scalable
 font files work without Linux Fontconfig; font-name discovery remains Linux-only.

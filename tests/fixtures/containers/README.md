@@ -1,4 +1,4 @@
-# Container input regression fixtures
+# Container regression fixtures
 
 These are synthetic FFmpeg `testsrc2` pictures and a 440 Hz `sine`; no
 third-party recordings are included. Each video has 30 display frames,
@@ -19,6 +19,7 @@ different external encoder versions/builds may produce different bytes.
 | File | Video/audio | Decoded video PTS | Audio metadata |
 | --- | --- | --- | --- |
 | `h264-aac.mkv` | H.264 / AAC | 0, 33, 67, …, 967; 1/1000 ticks | `eng`, default |
+| `h264-wavpack.mkv` | H.264 / WavPack | 0, 33, 67, …, 967; 1/1000 ticks | `eng`, default |
 | `mpeg4-mp3.avi` | MPEG-4 Part 2 / MP3 | 0, 2, 3, …, 30; 1/30 ticks | No language/default preservation |
 | `vp8-vorbis.webm` | VP8 / Vorbis | 0, 33, 67, …, 967; 1/1000 ticks | `eng`, default |
 | `vp9-opus.webm` | VP9 / Opus | 0, 33, 67, …, 967; 1/1000 ticks | `eng`, default |
@@ -36,7 +37,7 @@ full-range processing, or every audio/container combination.
 
 `codec_decode` checks all source frame PTS and normalized NV12 output.
 `audio_regression::container_inputs_convert_to_h264_with_explicit_audio_policies`
-converts all four samples with `none`, `copy`, and `auto`, checks 30 H.264
+converts the original four AAC/MP3/Vorbis/Opus samples with `none`, `copy`, and `auto`, checks 30 H.264
 output frames, and decodes each copied audio track. Copy/Auto preserve codec,
 sample rate, channel count, packet count, payload and order. Per-packet PTS/DTS
 error must not exceed one input plus one output time-base tick.
@@ -44,3 +45,22 @@ AVI audio has a 3/125-second time base, so its bound is about 24 ms, not
 sample precision. The initial AVI video gap is retimed by the existing CFR
 output rule. This cross-container contract does not replace or weaken the
 existing strict MP4 language/default/duration and timing oracle.
+
+The same fixtures also exercise explicit `.mkv` output through
+`audio_regression::container_outputs_mkv_preserves_audio_packets_and_decodable_h264`.
+The test checks the Matroska signature, the same compressed-audio packet/order
+and container-tick timestamp contract, all 30 decoded H.264 output frames,
+decodable copied audio, and `auto`/`copy`/`none` policies. Separate MP4 fixtures
+exercise dual AAC tracks and selected metadata in Matroska. These checks do not
+qualify additional hardware, HDR, subtitle or attachment preservation.
+
+`h264-wavpack.mkv` uses the same generated picture and sine sources with
+FFmpeg's native WavPack encoder; the recipe and SHA-256 are retained alongside
+the original samples. It specifically checks target-muxer-dependent audio
+selection: the tested FFmpeg returns incompatible for MP4 and compatible for
+Matroska. `container_outputs_mkv_accepts_wavpack_rejected_by_mp4` verifies MP4
+copy rejection preserves an existing destination, while MKV `copy` and `auto`
+preserve compressed packets and produce decodable audio/video. This is only
+a development-stack software SDR regression, not qualification of a trimmed
+LGPL release sysroot, Windows hardware, every WavPack configuration or other
+audio codecs.

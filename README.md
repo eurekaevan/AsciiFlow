@@ -32,7 +32,11 @@ as `gui.md` in release archives.
 
 ## Input formats
 
-The CLI and GUI accept local MP4, MKV, AVI and WebM files; output remains MP4.
+The CLI and GUI accept local MP4, MKV, AVI and WebM files. Output is selected
+by the destination extension: `.mp4` for MP4 or `.mkv` for Matroska. The GUI
+suggests MP4 by default; changing the input container does not change this default.
+Both output containers retain H.264 8-bit as the default video encoding.
+Subtitle streams and attachments are not copied.
 The GUI file selector and drag-and-drop use the same media pipeline.
 New regression coverage includes H.264/AAC in MKV, MPEG-4 Part 2/MP3 in AVI,
 and VP8/Vorbis or VP9/Opus in WebM, using software decoding of 8-bit SDR 4:2:0
@@ -41,7 +45,7 @@ pixel format or color signal inside it. MJPEG, 10-bit VP9 and new hardware/HDR
 paths are outside this extension.
 
 Audio is copied as compressed packets without transcoding. **Auto** copies
-streams accepted by the actual MP4 muxer and reports skipped streams in the
+streams accepted by the selected MP4 or Matroska muxer and reports skipped streams in the
 CLI and GUI; **Copy** rejects incompatible audio; **None** produces video only.
 Vorbis/Opus in MP4 may have more limited player compatibility than AAC.
 Cross-container metadata, packet duration and timestamp precision can change;
@@ -77,7 +81,7 @@ The retained support tables and hardware evidence below describe the qualified L
 | input_container | avi | ConditionallySupported | Software 8-bit SDR MPEG-4 Part 2/MP3 regression tuple to MP4. AVI encoder-delay timestamp gap is retained as input evidence; output uses the existing CFR grid. Audio payload/order and quantized packet timing checked, not language/default identity. |
 | input_container | mov | Unqualified | H.264/AAC sample converts but the unchanged strict audio oracle rejects undefined language becoming und. No MOV support promotion. |
 | output_container | mp4 | Supported |  |
-| output_container | matroska | Unsupported | The current CLI rejects non-MP4 output paths. |
+| output_container | matroska | ConditionallySupported | Explicit .mkv output selected by extension. Software 8-bit SDR inputs encoded as H.264: H.264/AAC MKV, MPEG-4 Part 2/MP3 AVI, VP8/Vorbis and VP9/Opus WebM plus dual-AAC MP4 regression tuples. The exact H.264/WavPack MKV development-stack regression checks Matroska copy/auto versus MP4 copy rejection, not trimmed release-sysroot qualification. Compressed audio is selected by actual Matroska muxer compatibility. Packet timestamps may be quantized to container ticks; no blanket metadata, hardware or HDR qualification. Subtitles and attachments are omitted. |
 | input_color | sdr709 | Supported |  |
 | input_color | sdr601 | ConditionallySupported | Software normalization of the exact 8-bit VP8/WebM regression tuple to canonical BT.709 NV12. No blanket BT.601 codec, range or hardware qualification. |
 | input_color | pq | ConditionallySupported | Canonical limited BT.2020 NCL/PQ and left chroma; HEVC Main10 or AV1 Main 10-bit 4:2:0; VAAPI decode, Vulkan processing, VAAPI encode and matching input/output profile interop. The 0–1000 cd/m2 source pixel ceiling applies only to explicit HDR-to-SDR conversion. |
@@ -151,6 +155,9 @@ cargo run --release --locked -p asciiflow-cli --features gui --bin asciiflow-gui
 
 # Automatic planning chooses a legal available path; Linux LGPL prebuilt requires VAAPI encoding.
 cargo run --release --bin asciiflow -- input.mp4 output.mp4 --width 160
+
+# Select Matroska output without changing the video encoding default.
+cargo run --release --bin asciiflow -- input.mkv output.mkv --width 160
 
 # Inspect detected capabilities and the selected plan without creating output.
 cargo run --release --bin asciiflow -- input.mp4 --capabilities
@@ -269,7 +276,7 @@ FFmpeg-linked executable as an MIT-only or LGPL-only distribution.
   GPU path, not HLG, full-range HDR or arbitrary colorimetry. Explicit PQ→SDR
   additionally requires every decoded source pixel to be at most1000 cd/m².
 - Audio is compressed passthrough, not transcoding. Copy needs the original
-  CFR video grid and MP4-compatible audio; VFR/discontinuous copy rejects.
+  CFR video grid and target-muxer-compatible audio; VFR/discontinuous copy rejects.
   Container input tests do not promise identical language/default/duration metadata.
 - Hardware qualification is limited to the recorded stacks. Absence from the
   table does not prove incompatibility; historical FailedQualification remains

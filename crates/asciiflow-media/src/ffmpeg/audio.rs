@@ -102,6 +102,9 @@ pub(crate) fn discover_audio_streams(
         ));
     }
 
+    // Older MP4-only sysroots can still probe inputs. A missing Matroska muxer
+    // makes its audio route ineligible; creating MKV output fails explicitly.
+    let matroska = unsafe { ffi::av_guess_format(c"matroska".as_ptr(), ptr::null(), ptr::null()) };
     let stream_count = unsafe { (*format.as_ptr()).nb_streams as usize };
     let mut result = Vec::new();
     for input_index in 0..stream_count {
@@ -157,6 +160,10 @@ pub(crate) fn discover_audio_streams(
                 default: unsafe { (*stream).disposition & ffi::AV_DISPOSITION_DEFAULT != 0 },
                 forced: unsafe { (*stream).disposition & ffi::AV_DISPOSITION_FORCED != 0 },
                 mp4_compatible,
+                matroska_compatible: !matroska.is_null()
+                    && unsafe {
+                        ffi::avformat_query_codec(matroska, codec_id, ffi::FF_COMPLIANCE_NORMAL) > 0
+                    },
                 compatibility_reason: (!mp4_compatible).then(|| {
                     format!("FFmpeg MP4 muxer compatibility query returned {compatibility}")
                 }),

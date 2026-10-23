@@ -1020,7 +1020,7 @@ pub fn print(
     }
     for stream in &media.audio_streams {
         println!(
-            "  stream #{}: {}{} (codec id {}) · {} Hz · {} ch · {} kb/s · time base {}/{} · start {} · language {} · default {} · forced {} · MP4 copy {}",
+            "  stream #{}: {}{} (codec id {}) · {} Hz · {} ch · {} kb/s · time base {}/{} · start {} · language {} · default {} · forced {} · MP4 copy {} · Matroska copy {}",
             stream.input_index,
             stream.codec,
             stream
@@ -1051,6 +1051,11 @@ pub fn print(
             stream.default,
             stream.forced,
             if stream.mp4_compatible {
+                "supported"
+            } else {
+                "unsupported"
+            },
+            if stream.matroska_compatible {
                 "supported"
             } else {
                 "unsupported"

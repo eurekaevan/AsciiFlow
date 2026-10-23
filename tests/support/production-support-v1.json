@@ -54,10 +54,11 @@
     { "id": "hdr-to-sdr-device", "stage": "HDR-to-SDR production", "kind": "device-and-runtime-evidence", "artifact": "tests/baselines/media/c4b-static-and-device-evidence.txt", "status": "SEALED" },
     { "id": "pq-reference", "stage": "PQ pixel reference", "kind": "qualified-baseline-manifest", "artifact": "tests/baselines/media/post-polarity-v2.json", "status": "QUALIFIED" },
     { "id": "cpu-vaapi-validation", "stage": "CPU and staged VAAPI", "kind": "validation-report", "artifact": "docs/cpu-validation.md", "status": "QUALIFIED" },
-    { "id": "current-cli", "stage": "Current checkout", "kind": "output-container-guard", "artifact": "apps/asciiflow-cli/src/main.rs", "status": "CURRENT" },
+    { "id": "current-cli", "stage": "Current checkout", "kind": "output-container-guard", "artifact": "apps/asciiflow-cli/src/lib.rs", "status": "CURRENT" },
     { "id": "real-media-corpus", "stage": "Real-media compatibility", "kind": "reviewed-real-media-corpus", "artifact": "tests/corpus/real-media-v1.json", "status": "QUALIFIED" },
     { "id": "media-compatibility-report", "stage": "Real-media compatibility", "kind": "compatibility-report", "artifact": "docs/media-compatibility-results.md", "status": "QUALIFIED" },
-    { "id": "container-input-regression", "stage": "Container inputs", "kind": "synthetic-media-and-end-to-end-regression", "artifact": "tests/fixtures/containers/README.md", "status": "QUALIFIED" }
+    { "id": "container-input-regression", "stage": "Container inputs", "kind": "synthetic-media-and-end-to-end-regression", "artifact": "tests/fixtures/containers/README.md", "status": "QUALIFIED" },
+    { "id": "container-output-regression", "stage": "Matroska output", "kind": "end-to-end-regression", "artifact": "apps/asciiflow-cli/tests/audio_regression.rs", "status": "QUALIFIED" }
   ],
   "dimensions": {
     "input_resolution": [
@@ -76,7 +77,7 @@
     ],
     "output_container": [
       { "value": "mp4", "status": "Supported", "evidence": ["pq-reference", "hdr-to-sdr-production"] },
-      { "value": "matroska", "status": "Unsupported", "evidence": ["current-cli"], "conditions": "The current CLI rejects non-MP4 output paths." }
+      { "value": "matroska", "status": "ConditionallySupported", "evidence": ["container-output-regression"], "conditions": "Explicit .mkv output selected by extension. Software 8-bit SDR inputs encoded as H.264: H.264/AAC MKV, MPEG-4 Part 2/MP3 AVI, VP8/Vorbis and VP9/Opus WebM plus dual-AAC MP4 regression tuples. The exact H.264/WavPack MKV development-stack regression checks Matroska copy/auto versus MP4 copy rejection, not trimmed release-sysroot qualification. Compressed audio is selected by actual Matroska muxer compatibility. Packet timestamps may be quantized to container ticks; no blanket metadata, hardware or HDR qualification. Subtitles and attachments are omitted." }
     ],
     "input_codec": [
       { "value": "h264", "status": "Supported", "evidence": ["pq-reference", "cpu-vaapi-validation"] },
@@ -222,13 +223,13 @@
       { "value": "auto", "status": "ConditionallySupported", "evidence": ["hdr-to-sdr-production"], "conditions": "Only for sealed automatic-path smoke cases." }
     ],
     "audio_policy": [
-      { "value": "auto", "status": "ConditionallySupported", "evidence": ["hdr-to-sdr-runtime", "container-input-regression"], "conditions": "MP4-compatible compressed streams; retained AAC cases and exact container-input regression tuples only. Existing CFR video timeline required; incompatible streams are omitted, not transcoded." },
-      { "value": "copy", "status": "ConditionallySupported", "evidence": ["hdr-to-sdr-runtime", "container-input-regression"], "conditions": "MP4 copy eligibility and the existing CFR video timeline; retained AAC cases and exact container-input regression tuples only. VFR/discontinuities reject." },
+      { "value": "auto", "status": "ConditionallySupported", "evidence": ["hdr-to-sdr-runtime", "container-input-regression", "container-output-regression"], "conditions": "Target-muxer-compatible compressed streams; retained MP4 cases plus exact container-input/output regression tuples only. Existing CFR video timeline required; incompatible streams are omitted, not transcoded." },
+      { "value": "copy", "status": "ConditionallySupported", "evidence": ["hdr-to-sdr-runtime", "container-input-regression", "container-output-regression"], "conditions": "Target muxer copy eligibility and the existing CFR video timeline; retained MP4 cases plus exact container-input/output regression tuples only. VFR/discontinuities reject." },
       { "value": "none", "status": "Supported", "evidence": ["hdr-to-sdr-runtime"] }
     ],
     "audio_codec": [
-      { "value": "aac", "status": "ConditionallySupported", "evidence": ["hdr-to-sdr-runtime", "container-input-regression"], "conditions": "Retained MP4 single/dual AAC cases plus the H.264/AAC MKV regression tuple. Cross-container timing/metadata conditions apply to MKV." },
-      { "value": "other", "status": "ConditionallySupported", "evidence": ["container-input-regression"], "conditions": "Only compressed MP3 from the AVI, Vorbis from the VP8/WebM and Opus from the VP9/WebM regression tuples into MP4. Payload/order and container-tick timing checked, not cross-container metadata identity." }
+      { "value": "aac", "status": "ConditionallySupported", "evidence": ["hdr-to-sdr-runtime", "container-input-regression", "container-output-regression"], "conditions": "Retained MP4 single/dual AAC cases, H.264/AAC MKV input and single/dual AAC Matroska output regressions. Cross-container timing/metadata conditions apply." },
+      { "value": "other", "status": "ConditionallySupported", "evidence": ["container-input-regression", "container-output-regression"], "conditions": "Only compressed MP3 from the AVI, Vorbis from the VP8/WebM and Opus from the VP9/WebM regression tuples into MP4 or Matroska, plus the exact WavPack MKV fixture into Matroska on the development stack (not trimmed release qualification or other WavPack configurations). Payload/order and container-tick timing checked, not cross-container metadata identity." }
     ],
     "font": [
       { "value": "builtin-8x8", "status": "ConditionallySupported", "evidence": ["hdr-to-sdr-runtime"], "conditions": "Sealed automatic-path render smoke cases." },

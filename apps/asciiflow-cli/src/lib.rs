@@ -9,8 +9,9 @@ use anyhow::{Context, Result, bail};
 use args::{Args, VulkanMappingArg};
 use asciiflow_core::{
     AsciiBackend, AsciiConfig, AudioPlan, CancellationToken, CapabilitySnapshot, CapabilitySupport,
-    FrameDesc, FrameSource, MediaImplementation, Pipeline, PipelinePlan, PipelinePlanner,
-    PipelinePolicy, PipelineStage, PlanningResult, ProcessingBackend, SourceTimings,
+    FrameDesc, FrameSource, MediaImplementation, OutputContainer, Pipeline, PipelinePlan,
+    PipelinePlanner, PipelinePolicy, PipelineStage, PlanningResult, ProcessingBackend,
+    SourceTimings,
 };
 use asciiflow_cpu::{CpuAsciiBackend, Nv12Mapper};
 #[cfg(target_os = "linux")]
@@ -275,17 +276,17 @@ fn run_inner(
     if args.output.is_none() && !args.capabilities && !args.explain_plan {
         bail!("output path is required unless --capabilities or --explain-plan is used");
     }
-    if let Some(output) = &args.output {
-        if output
-            .extension()
-            .and_then(|value| value.to_str())
-            .is_none_or(|value| !value.eq_ignore_ascii_case("mp4"))
-        {
-            bail!("the current output container is MP4; use an .mp4 path");
-        }
-        if paths_refer_to_same_file(&args.input, output) {
-            bail!("input and output must be different paths");
-        }
+    let output_container = args
+        .output
+        .as_deref()
+        .map(OutputContainer::from_path)
+        .transpose()?
+        .unwrap_or(OutputContainer::Mp4);
+    report["output_container"] = serde_json::json!(output_container.extension());
+    if let Some(output) = &args.output
+        && paths_refer_to_same_file(&args.input, output)
+    {
+        bail!("input and output must be different paths");
     }
     if args.backend == args::BackendArg::Cpu && args.vulkan_mapping != VulkanMappingArg::Auto {
         bail!("--vulkan-mapping requires --backend auto or --backend vulkan");
@@ -401,14 +402,18 @@ fn run_inner(
     let planning_duration = planning_started.elapsed();
     report["selected_plan"] = plan_diagnostic(&decision.selected);
     report["plan_scope"] = serde_json::json!("selected_by_planner");
-    let audio_plan = AudioPlan::select(args.audio.into(), &probe.media_info.audio_streams)
-        .map_err(|error| {
-            asciiflow_core::Error::pipeline(
-                PipelineStage::Planning,
-                "select audio passthrough streams",
-                error,
-            )
-        })?;
+    let audio_plan = AudioPlan::select_for_container(
+        args.audio.into(),
+        &probe.media_info.audio_streams,
+        output_container,
+    )
+    .map_err(|error| {
+        asciiflow_core::Error::pipeline(
+            PipelineStage::Planning,
+            "select audio passthrough streams",
+            error,
+        )
+    })?;
     if args.capabilities {
         capabilities::print(&snapshot, &probe.media_info, &audio_plan, probe.duration);
         if args.explain_plan {
@@ -577,8 +582,9 @@ fn run_inner(
             println!("Audio: none");
         } else {
             println!(
-                "Audio：{} compressed stream(s) → packet passthrough → MP4 mux",
-                audio_plan.selected.len()
+                "Audio：{} compressed stream(s) → packet passthrough → {} mux",
+                audio_plan.selected.len(),
+                output_container
             );
         }
         if plan.hardware_download
@@ -962,14 +968,16 @@ impl InitCapability {
             Self::SoftwareDecode => "create software decoder",
             Self::HardwareDecode => "create VAAPI input video decoder",
             Self::Vulkan => "create Vulkan ASCII processor",
-            Self::SoftwareEncode => "create software output video encoder and MP4 muxer",
-            Self::HardwareEncode => "create VAAPI output video encoder and MP4 muxer",
-            Self::MediaFoundationEncode => "create hardware Media Foundation encoder and MP4 muxer",
+            Self::SoftwareEncode => "create software output video encoder and output muxer",
+            Self::HardwareEncode => "create VAAPI output video encoder and output muxer",
+            Self::MediaFoundationEncode => {
+                "create hardware Media Foundation encoder and output muxer"
+            }
             #[cfg(any(target_os = "linux", test))]
             Self::InputInterop => "create VAAPI to Vulkan input interop",
             #[cfg(any(target_os = "linux", test))]
             Self::OutputInterop => "create Vulkan to VAAPI output interop",
-            Self::Muxer => "create MP4 muxer",
+            Self::Muxer => "create output muxer",
             Self::Configuration => "validate execution configuration",
         }
     }
@@ -1708,8 +1716,9 @@ fn temporary_output_path(output: &Path) -> Result<PathBuf> {
         .as_nanos();
     let sequence = NEXT_TEMPORARY_ID.fetch_add(1, Ordering::Relaxed);
     Ok(parent.join(format!(
-        ".{file}.asciiflow-part-{}-{timestamp}-{sequence}.mp4",
-        std::process::id()
+        ".{file}.asciiflow-part-{}-{timestamp}-{sequence}.{}",
+        std::process::id(),
+        OutputContainer::from_path(output)?.extension()
     )))
 }
 

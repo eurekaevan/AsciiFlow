@@ -1,3 +1,38 @@
+/// Output container selected independently of the video codec.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OutputContainer {
+    Mp4,
+    Matroska,
+}
+
+impl OutputContainer {
+    pub fn from_path(path: &std::path::Path) -> crate::Result<Self> {
+        match path.extension().and_then(|value| value.to_str()) {
+            Some(value) if value.eq_ignore_ascii_case("mp4") => Ok(Self::Mp4),
+            Some(value) if value.eq_ignore_ascii_case("mkv") => Ok(Self::Matroska),
+            _ => Err(crate::Error::InvalidConfig(
+                "output container must be MP4 or MKV; use an .mp4 or .mkv path".into(),
+            )),
+        }
+    }
+
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Mp4 => "mp4",
+            Self::Matroska => "mkv",
+        }
+    }
+}
+
+impl std::fmt::Display for OutputContainer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Mp4 => "MP4",
+            Self::Matroska => "Matroska",
+        })
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AudioPolicy {
     Auto,
@@ -24,8 +59,40 @@ mod tests {
             default: index == 1,
             forced: false,
             mp4_compatible: compatible,
+            matroska_compatible: compatible,
             compatibility_reason: (!compatible).then(|| "container incompatible".into()),
         }
+    }
+
+    #[test]
+    fn audio_selection_uses_the_target_container() {
+        let mut track = stream(1, false, "eng");
+        track.matroska_compatible = true;
+        assert!(AudioPlan::select(AudioPolicy::Copy, &[track.clone()]).is_err());
+        let plan = AudioPlan::select_for_container(
+            AudioPolicy::Copy,
+            &[track.clone()],
+            OutputContainer::Matroska,
+        )
+        .unwrap();
+        assert_eq!(plan.selected.len(), 1);
+        assert!(plan.skipped.is_empty());
+        track.matroska_compatible = false;
+        let error = AudioPlan::select_for_container(
+            AudioPolicy::Copy,
+            &[track.clone()],
+            OutputContainer::Matroska,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("Matroska-compatible"));
+        assert!(!error.contains("MP4"));
+        assert!(
+            AudioPlan::select_for_container(AudioPolicy::None, &[track], OutputContainer::Matroska)
+                .unwrap()
+                .selected
+                .is_empty()
+        );
     }
 
     #[test]
@@ -119,6 +186,7 @@ pub struct AudioStreamInfo {
     pub default: bool,
     pub forced: bool,
     pub mp4_compatible: bool,
+    pub matroska_compatible: bool,
     pub compatibility_reason: Option<String>,
 }
 
@@ -146,6 +214,14 @@ pub struct AudioPlan {
 
 impl AudioPlan {
     pub fn select(policy: AudioPolicy, streams: &[AudioStreamInfo]) -> crate::Result<Self> {
+        Self::select_for_container(policy, streams, OutputContainer::Mp4)
+    }
+
+    pub fn select_for_container(
+        policy: AudioPolicy,
+        streams: &[AudioStreamInfo],
+        container: OutputContainer,
+    ) -> crate::Result<Self> {
         if policy == AudioPolicy::None {
             return Ok(Self {
                 policy,
@@ -164,7 +240,10 @@ impl AudioPlan {
         let mut selected = Vec::new();
         let mut skipped = Vec::new();
         for stream in streams {
-            if stream.mp4_compatible {
+            if match container {
+                OutputContainer::Mp4 => stream.mp4_compatible,
+                OutputContainer::Matroska => stream.matroska_compatible,
+            } {
                 selected.push(AudioStreamPlan {
                     input_index: stream.input_index,
                     codec: stream.codec.clone(),
@@ -175,10 +254,12 @@ impl AudioPlan {
                 skipped.push(SkippedAudioStream {
                     input_index: stream.input_index,
                     codec: stream.codec.clone(),
-                    reason: stream
-                        .compatibility_reason
-                        .clone()
-                        .unwrap_or_else(|| "the MP4 muxer rejected this codec".into()),
+                    reason: if container == OutputContainer::Mp4 {
+                        stream.compatibility_reason.clone()
+                    } else {
+                        None
+                    }
+                    .unwrap_or_else(|| format!("the {container} muxer rejected this codec")),
                 });
             }
         }
@@ -195,7 +276,7 @@ impl AudioPlan {
                 .collect::<Vec<_>>()
                 .join("; ");
             return Err(crate::Error::Media(format!(
-                "--audio copy requires every audio stream to be MP4-compatible; {details}"
+                "--audio copy requires every audio stream to be {container}-compatible; {details}"
             )));
         }
 

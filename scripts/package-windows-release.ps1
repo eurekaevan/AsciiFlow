@@ -75,7 +75,7 @@ for category, option, required in (
     ('decoders', '-decoders', ('h264', 'hevc', 'vp8', 'vp9', 'mpeg4', 'aac', 'mp3', 'mp3float', 'opus', 'vorbis')),
     ('encoders', '-encoders', ('h264_mf',)),
     ('demuxers', '-demuxers', ('mov', 'matroska', 'webm', 'avi')),
-    ('muxers', '-muxers', ('mp4', 'null')),
+    ('muxers', '-muxers', ('mp4', 'matroska', 'null')),
     ('protocols', '-protocols', ('file',)),
     ('pixel_formats', '-pix_fmts', ('nv12', 'yuv420p')),
 ):

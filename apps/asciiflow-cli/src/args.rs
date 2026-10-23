@@ -143,7 +143,7 @@ impl From<InteropArg> for InteropRequest {
 pub struct Args {
     /// Local input media file; qualified MP4 input combinations only.
     pub input: PathBuf,
-    /// MP4 output path; omitted only for capability or plan inspection.
+    /// MP4 (.mp4) or Matroska (.mkv) output path; omitted only for capability or plan inspection.
     pub output: Option<PathBuf>,
     #[arg(long, value_enum, default_value = "auto")]
     pub backend: BackendArg,

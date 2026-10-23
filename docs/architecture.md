@@ -296,8 +296,8 @@ Planning keeps four concepts separate:
   resources. The planner itself creates no native resources.
 
 `AudioPolicy` and `AudioPlan` are deliberately parallel to, not embedded in,
-the video candidate graph. Container compatibility is queried from FFmpeg's
-MP4 muxer. Therefore choosing, rejecting, or disabling audio cannot change the
+the video candidate graph. The `.mp4` or `.mkv` destination selects the output
+container, and audio compatibility is queried from that FFmpeg muxer. Therefore choosing, rejecting, or disabling audio cannot change the
 selected `PixelPath`, decoder, processor, interop mode, or encoder.
 
 The normal startup flow is:
@@ -567,11 +567,12 @@ that distinction explicit.
   Main/NV12. HEVC Main10 and AV1 Main 10-bit BT.709 SDR input use P010LE and
   require explicit HEVC Main10 or AV1 Main 10-bit output; there is no implicit
   10→8 conversion.
-- MP4 output defaults to H.264 (`libx264` for software or `h264_vaapi` for
+- MP4 and Matroska output default to H.264 (`libx264` for software or `h264_vaapi` for
   VAAPI). HEVC Main, HEVC Main10 and AV1 Profile0 output use `hevc_vaapi` or
   `av1_vaapi`; 10-bit requires `--output-codec hevc|av1 --output-bit-depth 10`
   and qualified VAAPI hardware. Software output for those codecs is unsupported. Explicit
-  hardware requests never fall back.
+  hardware requests never fall back. Matroska output has separate software SDR
+  regression coverage; retained hardware/HDR qualification remains MP4-specific.
 - For SDR, `auto` prefers full interop, then qualified staged hardware encode, then
   software media/Vulkan, and finally CPU processing. It does not choose VAAPI
   decode plus `hwdownload` solely because a VAAPI device exists.

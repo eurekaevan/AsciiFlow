@@ -32,9 +32,11 @@ cargo run --locked -p asciiflow-cli --features gui --bin asciiflow-gui
 
 1. Click **Choose video…**, or drop a video into a window that supports drops.
    Check the displayed filename; hover over it to see the full path.
-2. Click **Save output as…** and choose an MP4 destination. Selecting a new
-   input clears the previous destination and preview, so choose a destination
-   again for each new input.
+2. Select **MP4** (default) or **MKV** beside the output controls, then click
+   **Save output as…** and choose a destination. Changing the format updates an
+   already chosen destination's extension. A supported extension entered in
+   the save dialog also updates the format selection. Selecting a new input
+   clears the previous destination and preview, so choose a destination again.
 3. Under **Appearance**, choose the rendering font, columns, rows, character
    set, color and audio policy. Start with **Standard**, **Rows: Auto**, and
    the built-in font if unsure.
@@ -47,8 +49,11 @@ cargo run --locked -p asciiflow-cli --features gui --bin asciiflow-gui
 
 The selector includes MP4, MOV, M4V, MKV, AVI and WebM. The tested input extension
 covers MP4, MKV, AVI and WebM; appearing in the selector does not qualify every
-container, codec or color combination. Output is always MP4. There is no batch
-queue or video playback in the GUI.
+container, codec or color combination. The save dialog defaults to MP4; choose
+`.mkv` for Matroska.
+The destination extension selects the container, while video still defaults
+to H.264 8-bit. Subtitles and attachments are omitted. There is no batch queue
+or video playback in the GUI.
 
 ## Appearance controls
 
@@ -65,8 +70,8 @@ queue or video playback in the GUI.
 
 **Audio** has three choices:
 
-- **Auto** copies streams accepted by the actual MP4 muxer. The completion
-  message lists skipped streams with their codec and reason.
+- **Auto** copies streams accepted by the selected MP4 or Matroska muxer.
+  The completion message lists skipped streams with their codec and reason.
 - **Require passthrough** requires every input audio stream to be compatible;
   conversion fails if any stream cannot be copied.
 - **No audio** produces video without audio tracks.
@@ -160,7 +165,7 @@ status area.
 | A desired font is absent | Search by family/style or use **Browse font…**. The scan includes only usable scalable faces. |
 | The font is missing a character | Select a font that contains every character in the chosen sequence, or edit the Custom sequence. |
 | Preview rejects HDR or 10-bit input | Preview is CPU 8-bit BT.709 SDR only. Check conversion eligibility separately in the support contract. |
-| Start conversion is disabled | Choose both an input and an MP4 output; wait for any current job to finish. |
+| Start conversion is disabled | Choose both an input and an MP4 or MKV output; wait for any current job to finish. |
 | Conversion reports no suitable encoder | Check the hardware encoder and vendor driver. Official LGPL packages cannot use software H.264 as a fallback. |
 | A successful output has no expected audio | Check Audio policy and the completion warnings. Auto may skip incompatible streams; use Require passthrough to make that a failure. |
 

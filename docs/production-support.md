@@ -13,7 +13,7 @@ Version: 1.1.0. Generated from `tests/support/production-support-v1.json`; do no
 
 The retained support tables and hardware evidence below describe the qualified Linux paths. They do not qualify the new Windows Media Foundation implementation.
 
-Windows x86_64 implements software H.264/HEVC/VP8/VP9/MPEG-4 Part 2 video decoding, MP4-compatible compressed audio passthrough and hardware-only Media Foundation H.264 8-bit SDR encoding (`--encode mf`). Software H.264 encoding is excluded from the LGPL package; unavailable MF hardware produces an explicit error without a software encoder fallback.
+Windows x86_64 implements software H.264/HEVC/VP8/VP9/MPEG-4 Part 2 video decoding, target-muxer-compatible compressed audio passthrough and hardware-only Media Foundation H.264 8-bit SDR encoding (`--encode mf`). Software H.264 encoding is excluded from the LGPL package; unavailable MF hardware produces an explicit error without a software encoder fallback.
 
 Automatic Windows processing prefers eligible Vulkan devices and otherwise selects CPU. Vulkan processing uses host frames and readback; Windows VAAPI/DRM/DMA-BUF interop and hardware decoding are unavailable. The initial Windows package has no AV1 decoder, HEVC/AV1 encoder, 10-bit output, HDR preservation or HDR-to-SDR conversion.
 
@@ -49,10 +49,10 @@ Rows classify individual dimensions, not their Cartesian product. Conditions and
 
 | Dimension | Value | State | Conditions | Evidence |
 |---|---|---|---|---|
-| audio_codec | aac | ConditionallySupported | Retained MP4 single/dual AAC cases plus the H.264/AAC MKV regression tuple. Cross-container timing/metadata conditions apply to MKV. | hdr-to-sdr-runtime, container-input-regression |
-| audio_codec | other | ConditionallySupported | Only compressed MP3 from the AVI, Vorbis from the VP8/WebM and Opus from the VP9/WebM regression tuples into MP4. Payload/order and container-tick timing checked, not cross-container metadata identity. | container-input-regression |
-| audio_policy | auto | ConditionallySupported | MP4-compatible compressed streams; retained AAC cases and exact container-input regression tuples only. Existing CFR video timeline required; incompatible streams are omitted, not transcoded. | hdr-to-sdr-runtime, container-input-regression |
-| audio_policy | copy | ConditionallySupported | MP4 copy eligibility and the existing CFR video timeline; retained AAC cases and exact container-input regression tuples only. VFR/discontinuities reject. | hdr-to-sdr-runtime, container-input-regression |
+| audio_codec | aac | ConditionallySupported | Retained MP4 single/dual AAC cases, H.264/AAC MKV input and single/dual AAC Matroska output regressions. Cross-container timing/metadata conditions apply. | hdr-to-sdr-runtime, container-input-regression, container-output-regression |
+| audio_codec | other | ConditionallySupported | Only compressed MP3 from the AVI, Vorbis from the VP8/WebM and Opus from the VP9/WebM regression tuples into MP4 or Matroska, plus the exact WavPack MKV fixture into Matroska on the development stack (not trimmed release qualification or other WavPack configurations). Payload/order and container-tick timing checked, not cross-container metadata identity. | container-input-regression, container-output-regression |
+| audio_policy | auto | ConditionallySupported | Target-muxer-compatible compressed streams; retained MP4 cases plus exact container-input/output regression tuples only. Existing CFR video timeline required; incompatible streams are omitted, not transcoded. | hdr-to-sdr-runtime, container-input-regression, container-output-regression |
+| audio_policy | copy | ConditionallySupported | Target muxer copy eligibility and the existing CFR video timeline; retained MP4 cases plus exact container-input/output regression tuples only. VFR/discontinuities reject. | hdr-to-sdr-runtime, container-input-regression, container-output-regression |
 | audio_policy | none | Supported |  | hdr-to-sdr-runtime |
 | backend | auto | ConditionallySupported | Only for sealed automatic-path test cases. | hdr-to-sdr-production |
 | backend | cpu | Supported | Portable NV12 SDR production. P010 CPU is separately qualified processing; CPU production HDR preserve/tone mapping is unsupported. | cpu-vaapi-validation |
@@ -173,7 +173,7 @@ Rows classify individual dimensions, not their Cartesian product. Conditions and
 | output_codec | h264 | Supported |  | pq-reference, hdr-to-sdr-production |
 | output_codec | hevc | ConditionallySupported | VAAPI HEVC codec/profile/depth probe and scoped P010/NV12 path required. | pq-reference, hdr-to-sdr-production |
 | output_codec | other | Unsupported |  | hdr-to-sdr-production |
-| output_container | matroska | Unsupported | The current CLI rejects non-MP4 output paths. | current-cli |
+| output_container | matroska | ConditionallySupported | Explicit .mkv output selected by extension. Software 8-bit SDR inputs encoded as H.264: H.264/AAC MKV, MPEG-4 Part 2/MP3 AVI, VP8/Vorbis and VP9/Opus WebM plus dual-AAC MP4 regression tuples. The exact H.264/WavPack MKV development-stack regression checks Matroska copy/auto versus MP4 copy rejection, not trimmed release-sysroot qualification. Compressed audio is selected by actual Matroska muxer compatibility. Packet timestamps may be quantized to container ticks; no blanket metadata, hardware or HDR qualification. Subtitles and attachments are omitted. | container-output-regression |
 | output_container | mp4 | Supported |  | pq-reference, hdr-to-sdr-production |
 | output_dynamic_range | preserve | ConditionallySupported | SDR preserve is qualified for the five 8/10-bit output profiles; PQ preserve only for HEVC Main10 and AV1 Main 10-bit. The 1000 cd/m2 limit does not apply to PQ preservation. | pq-reference, hdr-to-sdr-production |
 | output_dynamic_range | sdr | ConditionallySupported | Explicit PQ-to-SDR conversion is qualified only for canonical input with every source pixel at or below 1000 cd/m2. | hdr-to-sdr-production |
@@ -190,7 +190,7 @@ Rows classify individual dimensions, not their Cartesian product. Conditions and
 
 Generated from the existing contract cases, not a Cartesian-product support promise. Each row retains its declared backend, decode/encode and interop requirements in the source contract. Dynamic range records input color classification and explicit output intent.
 
-Audio and container cells below are globally conditioned scope references, not additional qualification of each row with every audio policy or container. Only exact retained/corpus tuples qualify MP4-compatible single/dual AAC copy or video-only output; audio copy requires the existing CFR timeline. Other container/audio combinations keep their dimension states above.
+Audio and container cells below are globally conditioned scope references, not additional qualification of each row with every audio policy or container. Only exact retained/corpus tuples qualify MP4-compatible single/dual AAC copy or video-only output; audio copy requires the existing CFR timeline. Matroska output has separate software SDR regression coverage under output_container; the retained hardware/HDR scenario rows remain MP4-only. Other container/audio combinations keep their dimension states above.
 
 | Scenario | Input codec | Input bit depth | Dynamic range (input / output intent) | Output codec | Output bit depth | Audio | Container | Status |
 |---|---|---|---|---|---|---|---|---|
@@ -261,8 +261,9 @@ Availability is a distribution overlay, not a fifth base support state. Eligible
 ## Evidence
 
 - `container-input-regression`: [tests/fixtures/containers/README.md](../tests/fixtures/containers/README.md) — Container inputs, synthetic-media-and-end-to-end-regression, QUALIFIED.
+- `container-output-regression`: [apps/asciiflow-cli/tests/audio_regression.rs](../apps/asciiflow-cli/tests/audio_regression.rs) — Matroska output, end-to-end-regression, QUALIFIED.
 - `cpu-vaapi-validation`: [docs/cpu-validation.md](../docs/cpu-validation.md) — CPU and staged VAAPI, validation-report, QUALIFIED.
-- `current-cli`: [apps/asciiflow-cli/src/main.rs](../apps/asciiflow-cli/src/main.rs) — Current checkout, output-container-guard, CURRENT.
+- `current-cli`: [apps/asciiflow-cli/src/lib.rs](../apps/asciiflow-cli/src/lib.rs) — Current checkout, output-container-guard, CURRENT.
 - `hdr-to-sdr-device`: [tests/baselines/media/c4b-static-and-device-evidence.txt](../tests/baselines/media/c4b-static-and-device-evidence.txt) — HDR-to-SDR production, device-and-runtime-evidence, SEALED.
 - `hdr-to-sdr-production`: [tests/baselines/media/hdr-to-sdr-production.json](../tests/baselines/media/hdr-to-sdr-production.json) — HDR-to-SDR production, sealed-manifest, SEALED.
 - `hdr-to-sdr-report`: [docs/hdr-to-sdr-validation.md](../docs/hdr-to-sdr-validation.md) — HDR-to-SDR production, production-report, SEALED.

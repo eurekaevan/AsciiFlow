@@ -3,8 +3,8 @@
 Audio passthrough preserves compatible compressed streams without adding an
 audio processing pipeline.
 AsciiFlow copies compatible compressed audio packets from the input demuxer to
-the MP4 muxer. It does not decode, encode, resample, remix, normalize, filter,
-or otherwise inspect audio samples.
+the selected MP4 or Matroska muxer. It does not decode, encode, resample, remix,
+normalize, filter, or otherwise inspect audio samples.
 
 ## User policy
 
@@ -12,7 +12,8 @@ or otherwise inspect audio samples.
 `auto`.
 
 - `auto` selects every input audio stream that FFmpeg reports as compatible
-  with the MP4 muxer. Incompatible streams are skipped with a warning.
+  with the selected output muxer. Incompatible streams are skipped with a
+  warning.
 - `copy` selects every audio stream and fails during planning if any stream is
   not reported compatible. It never silently produces a partial selection.
 - `none` selects no audio streams.
@@ -20,12 +21,13 @@ or otherwise inspect audio samples.
 Input audio stream order is retained. For each selected stream the output
 copies `AVCodecParameters`, including profile, sample rate, channel layout,
 bit rate, extradata, and other codec configuration. The input container's
-`codec_tag` is cleared so the MP4 muxer chooses the correct tag. Language
-metadata and stream disposition, including the default flag, are preserved.
+`codec_tag` is cleared so the selected muxer chooses the correct tag. Language
+metadata and stream disposition, including the default flag, are passed to the
+output muxer; their representation can differ across containers.
 
 Compatibility is not a hard-coded AAC/MP3/ALAC allow-list. The media layer
-asks the actual FFmpeg MP4 output format through `avformat_query_codec`. Header
-creation and packet writing remain authoritative and return structured mux
+asks the actual selected FFmpeg output format through `avformat_query_codec`.
+Header creation and packet writing remain authoritative and return structured mux
 errors when the detailed stream configuration is not acceptable.
 
 ## Ownership and bounded flow
@@ -38,7 +40,7 @@ audio demux -> selected audio packets, move-ref -> FIFO (16) ──┤
                                                               |
                                        one mux worker / one AVFormatContext
                                                               |
-                                       av_interleaved_write_frame -> MP4
+                                       av_interleaved_write_frame -> MP4 / Matroska
 ```
 
 Video and audio each have an independent demux owner of the same immutable local
@@ -77,7 +79,9 @@ sequence within one input time-base tick. Missing, variable-rate, or
 discontinuous video timestamps produce an explicit error rather than audio
 drift; `--audio none` retains the existing video-only CFR behavior. Audio retains
 the demuxed packet timeline, including negative timestamps and edit-list
-effects. FFmpeg handles their MP4 representation.
+effects. FFmpeg handles their representation in the target container. Container
+time bases can quantize timestamps; exact packet durations and stream metadata are not
+promised across containers.
 
 `--max-frames` limits video processing only. Source finalization continues
 demuxing the remaining selected audio without decoding additional video frames.
@@ -95,14 +99,16 @@ channel disconnect does not replace the native FFmpeg context.
 
 On Ctrl+C the common cancellation token stops producers and the mux worker.
 Queued packet wrappers are dropped, no trailer is treated as successful, and
-the transactional output guard deletes the staging MP4. An existing
+the transactional output guard deletes the staging output. An existing
 destination is replaced only after successful video drain, mux trailer, and
 worker completion.
 
 ## Diagnostics and metrics
 
 `--capabilities` lists each audio stream's codec/profile, sample rate, channel
-count, language, default disposition, and MP4-copy result. `--explain-plan`
+count, language, default disposition, and copy compatibility with the selected
+output container. Without an output path, inspection uses MP4 as its default
+target. `--explain-plan`
 prints the selected and skipped audio streams separately from the video plan.
 
 The final metrics include copied audio packet count, compressed byte count,
@@ -112,8 +118,10 @@ video FPS.
 
 The original audio qualification used the existing workspace suite plus a
 manual AAC-in-MP4 conversion and independent `ffprobe` inspection. Automated
-regression coverage is described below. Audio transcoding, resampling, DSP,
-audio/video trimming, new containers, and new codecs remain out of scope.
+regression coverage is described below. Audio transcoding, resampling, DSP
+and audio/video trimming remain out of scope.
+The destination extension now selects `.mp4` or `.mkv`; video still defaults
+to H.264 8-bit. Subtitles and attachments are not copied.
 
 ## Manual validation, 2026-09-15
 
@@ -160,6 +168,15 @@ negative timestamps, bounded backpressure/cancellation, and audio mux root-cause
 preservation. Linux process tests cover SIGINT status 130 and safe existing-output
 preservation after cancellation or buffered output failure. Output AAC and video
 are decoded by test oracles; production remains compressed audio passthrough.
+Matroska output regressions cover single/dual AAC, MP3, Vorbis and Opus
+compressed packet/order preservation, container-tick timestamp tolerance,
+complete H.264 video and audio decode, auto/copy/none policies, and safe
+cancellation/failure cleanup. These are software SDR checks, not Windows or
+hardware/HDR qualification. The exact H.264/WavPack MKV fixture also tests
+MP4 copy rejection versus successful Matroska copy/auto, compressed packet
+preservation and audio/video decode-back. This is development-stack software
+SDR coverage only; trimmed LGPL release sysroots, other WavPack configurations
+and other newly accepted codecs are not qualified by this test.
 See `testing.md` for fixtures, normal tests, stress, and hardware limitations.
 
 The remuxed input's extra 301st video frame had a discontinuous timestamp;

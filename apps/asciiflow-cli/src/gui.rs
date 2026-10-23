@@ -1,7 +1,7 @@
 //! Native, single-task interface. All media and GPU ownership stays on the worker.
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 use asciiflow_cli::{Preview, args::Args, preview, run_with_progress};
-use asciiflow_core::{AsciiConfig, CancellationToken};
+use asciiflow_core::{AsciiConfig, CancellationToken, OutputContainer};
 use clap::Parser;
 use eframe::egui;
 mod gui_system;
@@ -68,6 +68,7 @@ fn application_icon() -> egui::IconData {
 struct Settings {
     input: Option<PathBuf>,
     output: Option<PathBuf>,
+    output_container: OutputContainer,
     config: AsciiConfig,
     font_face_index: Option<u32>,
     audio: &'static str,
@@ -83,6 +84,7 @@ impl Default for Settings {
         Self {
             input: None,
             output: None,
+            output_container: OutputContainer::Mp4,
             config: AsciiConfig {
                 charset: "standard".into(),
                 ..Default::default()
@@ -477,13 +479,31 @@ impl App {
                     ui.set_width(56.0);
                     ui.label(egui::RichText::new("OUTPUT").small().weak());
                 });
+            let previous = self.settings.output_container;
+            egui::ComboBox::from_id_salt("output-container")
+                .selected_text(if previous == OutputContainer::Mp4 { "MP4" } else { "MKV" })
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut self.settings.output_container, OutputContainer::Mp4, "MP4");
+                    ui.selectable_value(&mut self.settings.output_container, OutputContainer::Matroska, "MKV");
+                }).response.on_hover_text("Output format");
+            if previous != self.settings.output_container
+                && let Some(path) = &mut self.settings.output {
+                path.set_extension(self.settings.output_container.extension());
+            }
             if ui.button("Save output as…")
                 .on_hover_text("Existing files require confirmation and are replaced only after successful conversion.").clicked() {
+                let extension = self.settings.output_container.extension();
                 let name = self.settings.input.as_ref().and_then(|path| path.file_stem())
-                    .map(|stem| format!("{}-ascii.mp4", stem.to_string_lossy()))
-                    .unwrap_or_else(|| "output-ascii.mp4".into());
+                    .map(|stem| format!("{}-ascii.{extension}", stem.to_string_lossy()))
+                    .unwrap_or_else(|| format!("output-ascii.{extension}"));
                 if let Some(path) = rfd::FileDialog::new().set_parent(frame)
-                    .add_filter("MP4 video", &["mp4"]).set_file_name(&name).save_file() {
+                    .add_filter("Output video", &[extension]).set_file_name(&name).save_file() {
+                    let mut path = path;
+                    if let Ok(container) = OutputContainer::from_path(&path) {
+                        self.settings.output_container = container;
+                    } else {
+                        path.set_extension(extension);
+                    }
                     self.settings.output = Some(path);
                 }
             }
@@ -494,7 +514,7 @@ impl App {
             )
             .on_hover_text(path.display().to_string());
         } else {
-            ui.small("Choose an MP4 destination before converting.");
+            ui.small("Choose an MP4 or MKV destination before converting.");
         }
     }
 
@@ -1329,7 +1349,10 @@ mod tests {
                 ..Default::default()
             },
             |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| app.settings(ui, &frame));
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    app.files(ui, &frame);
+                    app.settings(ui, &frame);
+                });
             },
         )
     }
@@ -1401,6 +1424,29 @@ mod tests {
     }
 
     #[test]
+    fn output_format_selection_updates_destination_and_conversion_arguments() {
+        let ctx = egui::Context::default();
+        let mut app = App::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
+        app.settings.input = Some("input.mkv".into());
+        app.settings.output = Some("output.mp4".into());
+        click_appearance_text(&ctx, &mut app, "MP4");
+        click_appearance_text(&ctx, &mut app, "MKV");
+        assert_eq!(
+            app.settings.output.as_deref(),
+            Some(std::path::Path::new("output.mkv"))
+        );
+        let args = app.settings.args().unwrap();
+        assert_eq!(args.output, app.settings.output);
+        assert_eq!(args.output_codec, asciiflow_cli::args::OutputCodecArg::H264);
+        click_appearance_text(&ctx, &mut app, "MKV");
+        click_appearance_text(&ctx, &mut app, "MP4");
+        assert_eq!(
+            app.settings.output.as_deref(),
+            Some(std::path::Path::new("output.mp4"))
+        );
+    }
+
+    #[test]
     fn charset_presets_match_cli_and_keep_custom_characters_when_switching() {
         let ctx = egui::Context::default();
         let mut app = App::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
@@ -1439,6 +1485,8 @@ mod tests {
         settings.config.charset = "- .#@".into();
         settings.config.font = "-font name.ttf".into();
         settings.font_face_index = Some(3);
+        settings.output = Some(PathBuf::from("-output with spaces.mkv"));
+        settings.output_container = OutputContainer::Matroska;
         let args = settings.args().unwrap();
         assert_eq!(args.input, settings.input.unwrap());
         assert_eq!(args.output, settings.output);

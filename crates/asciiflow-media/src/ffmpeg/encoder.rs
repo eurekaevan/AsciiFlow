@@ -547,6 +547,11 @@ impl Encoder {
             cancellation,
         } = options;
         let path = path.as_ref();
+        let container = asciiflow_core::OutputContainer::from_path(path)?;
+        let format_name = match container {
+            asciiflow_core::OutputContainer::Mp4 => c"mp4",
+            asciiflow_core::OutputContainer::Matroska => c"matroska",
+        };
         let native = CString::new(path.as_os_str().as_encoded_bytes())
             .map_err(|_| asciiflow_core::Error::Media("output path contains a NUL byte".into()))?;
         let mut format = ptr::null_mut();
@@ -555,16 +560,23 @@ impl Encoder {
                 ffi::avformat_alloc_output_context2(
                     &mut format,
                     ptr::null_mut(),
-                    ptr::null(),
+                    format_name.as_ptr(),
                     native.as_ptr(),
                 )
             },
-            "failed to select MP4 output format",
+            &format!("failed to select {container} output format"),
         )?;
         let format = NonNull::new(format).ok_or_else(|| {
             asciiflow_core::Error::Media("failed to allocate output context".into())
         })?;
         let mut format_guard = OutputGuard(Some(format));
+        if container == asciiflow_core::OutputContainer::Matroska {
+            // AAC priming packets can precede video time zero. Keep the existing
+            // timeline rather than letting the muxer shift every stream forward.
+            unsafe {
+                (*format.as_ptr()).avoid_negative_ts = ffi::AVFMT_AVOID_NEG_TS_DISABLED;
+            }
+        }
         if mode == EncodeMode::Software && output_codec != VideoCodec::H264 {
             return Err(Error::Media(format!(
                 "{output_codec} software encoding is not implemented"
@@ -779,25 +791,29 @@ impl Encoder {
                 &format!("failed to create output {}", path.display()),
             )
             .map_err(|error| {
-                Error::pipeline(PipelineStage::MuxInitialization, "open MP4 output", error)
+                Error::pipeline(
+                    PipelineStage::MuxInitialization,
+                    "open output container",
+                    error,
+                )
             })?;
         }
         #[cfg(test)]
         if INJECT_MUX_HEADER_FAILURE.replace(false) {
             return Err(Error::pipeline_message(
                 PipelineStage::MuxInitialization,
-                "write MP4 container header",
+                "write output container header",
                 "injected MP4 header failure",
             ));
         }
         check(
             unsafe { ffi::avformat_write_header(format.as_ptr(), ptr::null_mut()) },
-            "failed to write MP4 header",
+            "failed to write output container header",
         )
         .map_err(|error| {
             Error::pipeline(
                 PipelineStage::MuxInitialization,
-                "write MP4 container header",
+                "write output container header",
                 error,
             )
         })?;
@@ -1895,7 +1911,7 @@ fn run_mux_worker(
                 if fail_trailer {
                     return Err(Error::pipeline_message(
                         PipelineStage::Finalization,
-                        "write MP4 container trailer",
+                        "write output container trailer",
                         "injected MP4 trailer failure",
                     ));
                 }
@@ -1905,7 +1921,7 @@ fn run_mux_worker(
                 let boundary = mux_replay::native_io::Boundary::enter("trailer");
                 check(
                     unsafe { ffi::av_write_trailer(output.format.as_ptr()) },
-                    "failed to finalize MP4 output",
+                    "failed to finalize output container",
                 )
                 .map_err(|error| {
                     let message = error.to_string();
@@ -1915,13 +1931,13 @@ fn run_mux_worker(
                         .get_or_insert_with(|| {
                             MuxFailure::capture(&Error::pipeline_message(
                                 PipelineStage::Finalization,
-                                "write MP4 container trailer",
+                                "write output container trailer",
                                 message,
                             ))
                         });
                     Error::pipeline(
                         PipelineStage::Finalization,
-                        "write MP4 container trailer",
+                        "write output container trailer",
                         error,
                     )
                 })?;
@@ -1939,10 +1955,14 @@ fn run_mux_worker(
                 if unsafe { !(*output.format.as_ptr()).pb.is_null() } {
                     check(
                         unsafe { ffi::avio_closep(&mut (*output.format.as_ptr()).pb) },
-                        "close finalized MP4 output",
+                        "close finalized output container",
                     )
                     .map_err(|error| {
-                        Error::pipeline(PipelineStage::Finalization, "close MP4 output", error)
+                        Error::pipeline(
+                            PipelineStage::Finalization,
+                            "close output container",
+                            error,
+                        )
                     })?;
                 }
                 return Ok(());

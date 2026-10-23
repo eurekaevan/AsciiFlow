@@ -23,6 +23,7 @@ generate() {
 }
 
 generate -c:v libx264 -preset ultrafast -crf 28 -c:a aac -b:a 64k h264-aac.mkv
+generate -c:v libx264 -preset ultrafast -crf 28 -c:a wavpack h264-wavpack.mkv
 generate -c:v mpeg4 -q:v 6 -c:a libmp3lame -b:a 64k mpeg4-mp3.avi
 generate -c:v libvpx -deadline best -cpu-used 0 -b:v 100k \
   -color_primaries smpte170m -color_trc smpte170m -colorspace smpte170m \
@@ -31,4 +32,4 @@ generate -c:v libvpx-vp9 -deadline best -cpu-used 0 -b:v 100k \
   -c:a libopus -b:a 48k vp9-opus.webm
 
 "$tool" -version > FFMPEG_VERSION.txt
-sha256sum h264-aac.mkv mpeg4-mp3.avi vp8-vorbis.webm vp9-opus.webm > SHA256SUMS
+sha256sum h264-aac.mkv h264-wavpack.mkv mpeg4-mp3.avi vp8-vorbis.webm vp9-opus.webm > SHA256SUMS

@@ -16,7 +16,9 @@ pub mod reliability;
 pub mod sdr_target_volume;
 pub mod tone_map_bt2446;
 
-pub use audio::{AudioPlan, AudioPolicy, AudioStreamInfo, AudioStreamPlan, SkippedAudioStream};
+pub use audio::{
+    AudioPlan, AudioPolicy, AudioStreamInfo, AudioStreamPlan, OutputContainer, SkippedAudioStream,
+};
 pub use backend::{
     AsciiBackend, BackendOutput, BackendTimings, EncodeDiagnostics, FrameSink, FrameSource,
     SinkTimings, SourceTimings,

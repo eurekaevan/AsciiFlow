@@ -24,13 +24,17 @@ cached processing path is used. A benign same-geometry SPS level update drains
 all frames, but timestamp-less elementary-stream timing remains unqualified.
 Strict 10-bit missing primaries/transfer/matrix and SDR plus HDR static side
 data fail closed. PQ outputs retain PQ/BT.2020 limited signal and deliberately
-do not clone or recompute source mastering/CLL metadata. Subtitle streams and
-video titles are deliberately omitted, not preserved.
+do not clone or recompute source mastering/CLL metadata. Subtitle streams,
+video titles and container attachments are deliberately omitted, not preserved.
 
 Qualified software input scope: H.264 8-bit 4:2:0, HEVC Main 8-bit 4:2:0,
 and AV1 Main 8-bit 4:2:0. Codec identity comes from probing; no input-codec flag
-is needed. MP4 output defaults to H.264 8-bit; `--output-codec hevc` selects
-HEVC Main 8-bit 4:2:0 through VAAPI, and `--output-codec av1` selects AV1
+is needed. The output extension selects MP4 (`.mp4`) or Matroska (`.mkv`);
+both default to H.264 8-bit. Output container selection does not change the
+video decode/render/re-encode pipeline. The GUI suggests MP4 by default.
+Matroska output regression coverage is separate from the retained MP4 hardware
+and HDR qualification; selecting `.mkv` does not qualify those combinations.
+`--output-codec hevc` selects HEVC Main 8-bit 4:2:0 through VAAPI, and `--output-codec av1` selects AV1
 Profile0 (Main) 8-bit 4:2:0 through VAAPI. Output codec and `--encode` backend
 are independent. Software HEVC/AV1 encoding is explicitly unsupported, and
 an unavailable AV1 encoder never changes the requested output codec.

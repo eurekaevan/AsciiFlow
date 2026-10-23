@@ -289,6 +289,215 @@ fn container_inputs_convert_to_h264_with_explicit_audio_policies() {
 }
 
 #[test]
+fn container_outputs_mkv_preserves_audio_packets_and_decodable_h264() {
+    let root = fixture("single.mp4")
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_owned();
+    for (name, extension) in [
+        ("h264-aac.mkv", "mkv"),
+        ("mpeg4-mp3.avi", "MKV"),
+        ("vp8-vorbis.webm", "mkv"),
+        ("vp9-opus.webm", "mkv"),
+    ] {
+        let input = root.join("containers").join(name);
+        let source = inspect(&input);
+        for policy in ["copy", "auto", "none"] {
+            let ws = Workspace::new();
+            let output = ws.0.join(format!("output.{extension}"));
+            success(&Process::start(&mut command(&input, &output, policy)).finish());
+            // Inspect the actual container signature, rather than trusting its suffix.
+            assert_eq!(
+                &std::fs::read(&output).unwrap()[..4],
+                &[0x1a, 0x45, 0xdf, 0xa3]
+            );
+            let streams = inspect(&output);
+            assert_eq!(
+                streams.iter().find(|stream| stream.video).unwrap().codec,
+                "h264"
+            );
+            let mut decoder = asciiflow_media::Decoder::open(&output).unwrap();
+            let mut frames = 0;
+            while let Some(frame) = decoder.next_frame().unwrap() {
+                assert_eq!((frame.desc().width, frame.desc().height), (64, 64));
+                frames += 1;
+            }
+            assert_eq!(frames, 30, "{name}, {policy}");
+            if policy == "none" {
+                assert!(audio(&streams).is_empty());
+            } else {
+                assert_mkv_audio_packets(&source, &streams);
+                assert_audio_decodes(&output);
+            }
+            ws.assert_no_staging();
+        }
+    }
+}
+
+fn assert_mkv_audio_packets(before: &[Stream], after: &[Stream]) {
+    let source = audio(before);
+    let output = audio(after);
+    assert_eq!(source.len(), output.len());
+    for (track, (before, after)) in source.into_iter().zip(output).enumerate() {
+        assert_eq!(
+            (&before.codec, before.rate, before.channels),
+            (&after.codec, after.rate, after.channels)
+        );
+        assert_eq!(before.packets.len(), after.packets.len());
+        // Matroska's millisecond time base may quantize the source timestamps.
+        // Payload and packet order remain exact; do not weaken same_audio's MP4 contract.
+        let tolerance = seconds(1, before) + seconds(1, after);
+        for (index, (a, b)) in before.packets.iter().zip(&after.packets).enumerate() {
+            assert_eq!(a.data, b.data, "audio track {track}, packet {index}");
+            for (field, x, y) in [("PTS", a.pts, b.pts), ("DTS", a.dts, b.dts)] {
+                assert_ne!(x, ffmpeg_sys_next::AV_NOPTS_VALUE);
+                assert_ne!(y, ffmpeg_sys_next::AV_NOPTS_VALUE);
+                let difference = (seconds(x, before) - seconds(y, after)).abs();
+                assert!(
+                    difference <= tolerance,
+                    "audio track {track}, packet {index}, {field}: difference {difference}s exceeds {tolerance}s"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn container_outputs_mkv_keeps_multiple_audio_tracks_and_metadata() {
+    let ws = Workspace::new();
+    let input = fixture("multiple.mp4");
+    let output = ws.0.join("multiple.mkv");
+    success(&Process::start(&mut command(&input, &output, "copy")).finish());
+    let source = inspect(&input);
+    let streams = inspect(&output);
+    assert_mkv_audio_packets(&source, &streams);
+    let tracks = audio(&streams);
+    assert_eq!(tracks.len(), 2);
+    assert_eq!(tracks[0].language.as_deref(), Some("jpn"));
+    assert_eq!(tracks[1].language.as_deref(), Some("eng"));
+    assert!(tracks[0].default);
+    assert!(!tracks[1].default);
+    assert_ne!(tracks[0].packets[1].data, tracks[1].packets[1].data);
+    assert_audio_decodes(&output);
+    ws.assert_no_staging();
+}
+
+#[test]
+fn container_outputs_mkv_preserves_relative_av_start_offset() {
+    let ws = Workspace::new();
+    let input = fixture("offset.mp4");
+    let output = ws.0.join("offset.mkv");
+    success(&Process::start(&mut command(&input, &output, "copy")).finish());
+    let source = inspect(&input);
+    let streams = inspect(&output);
+    assert_mkv_audio_packets(&source, &streams);
+    let delta = |streams: &[Stream]| {
+        let audio = audio(streams)[0];
+        let video = streams.iter().find(|stream| stream.video).unwrap();
+        seconds(audio.packets[0].pts, audio)
+            - seconds(
+                video.packets.iter().map(|packet| packet.pts).min().unwrap(),
+                video,
+            )
+    };
+    // Each stream may round once to the target container's time base.
+    let tolerance: f64 = [&source, &streams]
+        .into_iter()
+        .map(|streams| {
+            seconds(1, audio(streams)[0])
+                + seconds(1, streams.iter().find(|stream| stream.video).unwrap())
+        })
+        .sum();
+    assert!(delta(&source) > 0.4);
+    assert!((delta(&source) - delta(&streams)).abs() <= tolerance);
+    assert_audio_decodes(&output);
+    ws.assert_no_staging();
+}
+
+#[test]
+fn container_outputs_mkv_accepts_wavpack_rejected_by_mp4() {
+    let ws = Workspace::new();
+    let input = fixture("single.mp4")
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("containers/h264-wavpack.mkv");
+    let source = inspect(&input);
+    assert_eq!(audio(&source)[0].codec, "wavpack");
+    std::fs::write(ws.output(), b"existing-output").unwrap();
+    let rejected = Process::start(&mut command(&input, &ws.output(), "copy")).finish();
+    assert!(!rejected.status.success());
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("--audio copy"));
+    assert_eq!(std::fs::read(ws.output()).unwrap(), b"existing-output");
+    ws.assert_no_staging();
+    for policy in ["copy", "auto"] {
+        let output = ws.0.join(format!("wavpack-{policy}.mkv"));
+        let result = Process::start(&mut command(&input, &output, policy)).finish();
+        success(&result);
+        assert!(!String::from_utf8_lossy(&result.stderr).contains("skipped"));
+        let streams = inspect(&output);
+        assert_mkv_audio_packets(&source, &streams);
+        assert_audio_decodes(&output);
+        let mut decoder = asciiflow_media::Decoder::open(&output).unwrap();
+        let mut frames = 0;
+        while decoder.next_frame().unwrap().is_some() {
+            frames += 1;
+        }
+        assert_eq!(frames, 30);
+        ws.assert_no_staging();
+    }
+}
+
+#[test]
+fn container_outputs_invalid_extension_same_input_and_commit_failure_preserve_targets() {
+    let ws = Workspace::new();
+    let unsupported = ws.0.join("output.webm");
+    std::fs::write(&unsupported, b"existing-output").unwrap();
+    let result =
+        Process::start(&mut command(&fixture("single.mp4"), &unsupported, "none")).finish();
+    assert!(!result.status.success());
+    assert_eq!(std::fs::read(&unsupported).unwrap(), b"existing-output");
+    ws.assert_no_staging();
+
+    let input = ws.0.join("input.mkv");
+    std::fs::copy(
+        fixture("single.mp4")
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("containers/h264-aac.mkv"),
+        &input,
+    )
+    .unwrap();
+    let original = std::fs::read(&input).unwrap();
+    let result = Process::start(&mut command(&input, &input, "none")).finish();
+    assert!(!result.status.success());
+    assert!(
+        String::from_utf8_lossy(&result.stderr)
+            .contains("input and output must be different paths")
+    );
+    assert_eq!(std::fs::read(&input).unwrap(), original);
+    ws.assert_no_staging();
+
+    let directory = ws.0.join("directory.mkv");
+    std::fs::create_dir(&directory).unwrap();
+    std::fs::write(directory.join("sentinel"), b"existing-output").unwrap();
+    let result = Process::start(&mut command(&fixture("single.mp4"), &directory, "none")).finish();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("failed to atomically commit output"));
+    assert!(directory.is_dir());
+    assert_eq!(
+        std::fs::read(directory.join("sentinel")).unwrap(),
+        b"existing-output"
+    );
+    ws.assert_no_staging();
+}
+
+#[test]
 fn pq_requires_explicit_ten_bit_output_before_staging() {
     let ws = Workspace::new();
     std::fs::write(ws.output(), b"existing").unwrap();
@@ -707,7 +916,19 @@ fn audio_capabilities_and_explanations_report_selection_and_skips() {
 #[test]
 fn sigint_with_audio_preserves_existing_output_and_cleans_staging() {
     let ws = Workspace::new();
-    cancel_preserving_output(&ws, command(&fixture("long.mp4"), &ws.output(), "copy"));
+    cancel_preserving_output(
+        &ws,
+        &ws.output(),
+        command(&fixture("long.mp4"), &ws.output(), "copy"),
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn container_outputs_mkv_sigint_preserves_existing_output_and_cleans_staging() {
+    let ws = Workspace::new();
+    let output = ws.0.join("output.mkv");
+    cancel_preserving_output(&ws, &output, command(&fixture("long.mp4"), &output, "copy"));
 }
 
 #[cfg(target_os = "linux")]
@@ -742,7 +963,7 @@ fn av1_full_interop_sigint_preserves_output_and_next_run_initializes() {
         ])
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
-    cancel_preserving_output(&ws, command);
+    cancel_preserving_output(&ws, &ws.output(), command);
 
     let followup = Workspace::new();
     let mut next = std::process::Command::new(env!("CARGO_BIN_EXE_asciiflow"));
@@ -776,8 +997,12 @@ fn av1_full_interop_sigint_preserves_output_and_next_run_initializes() {
 }
 
 #[cfg(target_os = "linux")]
-fn cancel_preserving_output(ws: &Workspace, mut command: std::process::Command) {
-    std::fs::write(ws.output(), b"existing-output").unwrap();
+fn cancel_preserving_output(
+    ws: &Workspace,
+    output: &std::path::Path,
+    mut command: std::process::Command,
+) {
+    std::fs::write(output, b"existing-output").unwrap();
     let process = Process::start(&mut command);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
@@ -808,7 +1033,7 @@ fn cancel_preserving_output(ws: &Workspace, mut command: std::process::Command) 
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    assert_eq!(std::fs::read(ws.output()).unwrap(), b"existing-output");
+    assert_eq!(std::fs::read(output).unwrap(), b"existing-output");
     ws.assert_no_staging();
 }
 
@@ -903,6 +1128,7 @@ fn intel_audio_parity_validation_and_cancellation() {
     let cancelled = Workspace::new();
     cancel_preserving_output(
         &cancelled,
+        &cancelled.output(),
         hardware(&fixture("long.mp4"), &cancelled.output()),
     );
 }
