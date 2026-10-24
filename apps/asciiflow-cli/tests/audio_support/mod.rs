@@ -253,7 +253,12 @@ pub fn assert_audio_decodes(path: &Path) {
         assert!(index >= 0);
         let params = (**(*input.0).streams.add(index as usize)).codecpar;
         let decoder = ffi::avcodec_find_decoder((*params).codec_id);
-        assert!(!decoder.is_null());
+        assert!(
+            !decoder.is_null(),
+            "FFmpeg has no audio decoder for {} in {}",
+            CStr::from_ptr(ffi::avcodec_get_name((*params).codec_id)).to_string_lossy(),
+            path.display()
+        );
         let codec = Codec(ffi::avcodec_alloc_context3(decoder));
         assert!(!codec.0.is_null());
         assert!(ffi::avcodec_parameters_to_context(codec.0, params) >= 0);
