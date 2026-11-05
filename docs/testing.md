@@ -44,6 +44,11 @@ particular, developer software H.264 output requires libx264; the official
 `lgpl-prebuilt` release explicitly excludes that route. Do not relax or skip a
 valid oracle merely because a dependency stack changed.
 
+Container regressions also decode copied AAC, MP3, Opus, Vorbis and WavPack
+tracks. Their native decoders must be enabled in the linked FFmpeg build;
+Opus additionally requires `libswresample`. CI checks the generated decoder
+configuration before building FFmpeg so a missing dependency fails explicitly.
+
 `--all-features` is useful for compilation and Clippy. It also enables
 `lgpl-prebuilt`, which deliberately disables software H.264 encoding even when
 the linked FFmpeg has libx264. Software-encoding regression tests therefore use

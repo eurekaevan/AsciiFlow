@@ -19,7 +19,7 @@ the same Release. When downloading only one platform, run
 `sha256sum --check --ignore-missing SHA256SUMS`, extract the archive, and run
 `./asciiflow --help` or `./asciiflow-gui` from its directory. Keep `lib/` next
 to both executables.
-The package contains the four required FFmpeg libraries; compatible modified
+The package contains the five required FFmpeg libraries; compatible modified
 builds can replace these dynamic libraries.
 
 Host dependencies include libdav1d, libva, libva-drm, libdrm, FreeType, the Vulkan
@@ -55,7 +55,7 @@ if ($entry.Count -ne 1 -or (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowe
 Expand-Archive $archive
 ```
 
-Keep `asciiflow.exe`, `asciiflow-gui.exe` and the four FFmpeg DLLs in the same
+Keep `asciiflow.exe`, `asciiflow-gui.exe` and the five FFmpeg DLLs in the same
 extracted directory. Launch `asciiflow-gui.exe` for the graphical interface;
 it requires a desktop with OpenGL support.
 The native MSVC package does not need a MinGW or MSYS2 runtime installed by the
@@ -214,7 +214,9 @@ Each archive includes exact application and FFmpeg source, recipes,
 compiler/configuration records, actual FFmpeg license/capability receipts,
 Rust dependency notices (including the enabled GUI dependency graph and
 embedded-font license texts) and Rust standard-library notices. Only avcodec,
-avformat, avutil and swscale are packaged as FFmpeg runtime libraries. Windows
+avformat, avutil, swscale and swresample are packaged as FFmpeg runtime libraries.
+The native Opus decoder depends on swresample; AsciiFlow still copies compressed
+audio without an application audio-transcoding pipeline. Windows
 also embeds FreeType, libpng and zlib and includes their native notices and
 exact locked crate source archives. Linux continues to use host FreeType.
 Graphics drivers and platform runtimes remain host dependencies. Retain the

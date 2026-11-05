@@ -41,7 +41,7 @@ package="$work/$name"
 mkdir -p "$package/lib" "$package/sources" "$package/notices/rust-std" "$package/build"
 cp "$CARGO_TARGET_DIR/release/"{asciiflow,asciiflow-gui} "$package/"
 cp -a assets "$package/"
-for component in avcodec avformat avutil swscale; do
+for component in avcodec avformat avutil swscale swresample; do
   cp -a "$FFMPEG_DIR/lib/lib$component.so"* "$package/lib/"
 done
 cp LICENSE THIRD_PARTY_NOTICES.md "$package/"
@@ -98,8 +98,10 @@ for executable in ('asciiflow', 'asciiflow-gui'):
     listing = subprocess.check_output(['ldd', str(binary)], text=True)
     assert 'not found' not in listing, listing
     assert not any(x in listing.lower() for x in ['libx264', 'libx265', 'libfdk', 'libxvid']), listing
-    resolved_ffmpeg = re.findall(r'(lib(?:av\w+|swscale)\.so[^ ]*) => (\S+)', listing)
-    assert len(resolved_ffmpeg) == 4, listing
+    resolved_ffmpeg = re.findall(r'(lib(?:av\w+|swscale|swresample)\.so[^ ]*) => (\S+)', listing)
+    required = {'libavcodec', 'libavformat', 'libavutil', 'libswscale', 'libswresample'}
+    assert {name.split('.so')[0] for name, _ in resolved_ffmpeg} == required, listing
+    assert len(resolved_ffmpeg) == len(required), listing
     for name, resolved in resolved_ffmpeg:
         assert pathlib.Path(resolved).resolve().parent == package / 'lib', (name, resolved)
     dynamic = subprocess.check_output(['readelf', '-d', str(binary)], text=True)

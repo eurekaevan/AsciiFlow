@@ -36,7 +36,10 @@ custom developer builds, but is excluded from this official prebuilt profile.
 When bundled, FFmpeg shared libraries carry their upstream COPYING.LGPLv2.1,
 exact source archive, patch list, configure command, compiler/build recipe and
 SOURCE.md. The executable dynamically links these separate, replaceable
-libraries. Permit library replacement and reverse engineering for debugging
+libraries. The runtime set is libavcodec, libavformat, libavutil, libswscale
+and libswresample; the latter is required by the native Opus decoder. This does
+not add an application audio-transcoding pipeline. Permit library replacement
+and reverse engineering for debugging
 modifications as required by LGPL; no restrictive EULA is added. The complete
 corresponding source and recipe must accompany any distributed archive, with
 equal access, rather than relying on a mutable repository URL.
@@ -48,7 +51,7 @@ bundled in the Linux package. Their actual paths and dependency receipt govern
 qualification.
 
 Windows FFmpeg is built with MSVC and Media Foundation, without those Linux
-external dependencies. Its four replaceable DLLs are placed beside the executable.
+external dependencies. Its five replaceable DLLs are placed beside the executable.
 Windows/Media Foundation, graphics drivers, the Vulkan loader and the Microsoft
 Visual C++ 2015–2022 x64 Redistributable remain host dependencies; no MSYS2 or
 MinGW runtime is packaged. Actual DLL licenses and imports are recorded by the

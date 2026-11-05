@@ -19,7 +19,7 @@ cd "$work/ffmpeg-8.1.3"
 configure=(./configure --prefix="$prefix" --libdir="$prefix/lib"
   --enable-shared --disable-static --disable-gpl --disable-nonfree
   --disable-version3 --disable-autodetect --disable-doc --disable-debug
-  --disable-avdevice --enable-avfilter --disable-filters --disable-network
+  --disable-avdevice --enable-avfilter --disable-filters --disable-network --enable-swresample
   --enable-pthreads --enable-vaapi --enable-libdrm --enable-libdav1d
   --disable-encoders --enable-encoder=h264_vaapi,hevc_vaapi,av1_vaapi
   --disable-decoders --enable-decoder=h264,hevc,av1,libdav1d,aac,vp8,vp9,mpeg4,mp3,mp3float,opus,vorbis

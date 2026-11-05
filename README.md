@@ -236,7 +236,7 @@ runtime. FreeType, libdav1d, Vulkan and VAAPI/driver libraries remain system
 prerequisites. Font-name discovery also needs runtime Fontconfig on Linux;
 builtin and explicit-file selection do not.
 
-The Windows package keeps `asciiflow.exe` and `asciiflow-gui.exe` beside four
+The Windows package keeps `asciiflow.exe` and `asciiflow-gui.exe` beside five
 replaceable FFmpeg DLLs.
 It needs Windows 10/11 Media Foundation, a compatible H.264 hardware encoder
 and driver, and the Microsoft Visual C++ 2015–2022 x64 Redistributable. N editions
@@ -307,6 +307,9 @@ shaders/src/              build-time GLSL compute sources
 tests/                    media, font and regression fixtures
 docs/                     usage, contracts and verification policy
 ```
+
+The [documentation index](docs/README.md) groups all usage, design and validation
+documents by purpose.
 
 The [architecture](docs/architecture.md) explains ownership and native
 boundaries. [Testing](docs/testing.md) distinguishes portable checks from

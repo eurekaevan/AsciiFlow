@@ -30,7 +30,7 @@ cd "$source_dir"
   --disable-debug \
   --disable-avdevice \
   --disable-avfilter \
-  --disable-swresample \
+  --enable-swresample \
   --enable-gpl \
   --enable-libx264 \
   --enable-vaapi \

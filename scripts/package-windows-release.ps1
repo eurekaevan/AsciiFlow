@@ -59,7 +59,7 @@ def run(*args):
     return result.stdout + result.stderr
 receipt = {'platform': 'windows-x86_64', 'status': 'RUNNING', 'libraries': {}}
 with os.add_dll_directory(str(prefix / 'bin')):
-    for component in ('avcodec', 'avformat', 'avutil', 'swscale'):
+    for component in ('avcodec', 'avformat', 'avutil', 'swscale', 'swresample'):
         paths = list((prefix / 'bin').glob(component + '-*.dll'))
         assert len(paths) == 1, (component, paths)
         path = paths[0]
@@ -115,7 +115,7 @@ Copy-Item assets (Join-Path $package 'assets') -Recurse
 foreach ($binary in @('asciiflow.exe', 'asciiflow-gui.exe')) {
     Copy-Item (Join-Path $env:CARGO_TARGET_DIR "$target\release\$binary") $package
 }
-foreach ($component in @('avcodec', 'avformat', 'avutil', 'swscale')) {
+foreach ($component in @('avcodec', 'avformat', 'avutil', 'swscale', 'swresample')) {
     $libraries = @(Get-ChildItem (Join-Path $env:FFMPEG_DIR "bin\$component-*.dll"))
     if ($libraries.Count -ne 1) { throw "Expected one $component DLL" }
     Copy-Item $libraries[0].FullName $package
@@ -207,6 +207,9 @@ import hashlib, json, os, pathlib, re, subprocess, sys
 package, output = map(pathlib.Path, sys.argv[1:])
 system = pathlib.Path(os.environ['SystemRoot']) / 'System32'
 receipt = {}
+for component in ('avcodec', 'avformat', 'avutil', 'swscale', 'swresample'):
+    paths = list(package.glob(component + '-*.dll'))
+    assert len(paths) == 1, (component, paths)
 for executable in ('asciiflow.exe', 'asciiflow-gui.exe'):
     assert (package / executable).is_file(), executable
 for binary in sorted([*package.glob('*.exe'), *package.glob('*.dll')]):

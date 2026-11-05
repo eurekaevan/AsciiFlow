@@ -94,8 +94,7 @@ unsafe impl Send for CodecParameters {}
 pub(crate) fn discover_audio_streams(
     format: NonNull<ffi::AVFormatContext>,
 ) -> Result<Vec<AudioInputStream>> {
-    let mp4 = CString::new("mp4").expect("static MP4 name contains no NUL");
-    let output_format = unsafe { ffi::av_guess_format(mp4.as_ptr(), ptr::null(), ptr::null()) };
+    let output_format = unsafe { ffi::av_guess_format(c"mp4".as_ptr(), ptr::null(), ptr::null()) };
     if output_format.is_null() {
         return Err(Error::Media(
             "FFmpeg exposes no MP4 muxer for audio compatibility probing".into(),

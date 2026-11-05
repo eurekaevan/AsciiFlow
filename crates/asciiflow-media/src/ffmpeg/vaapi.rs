@@ -1,7 +1,7 @@
 use super::{ffi, hwdevice::HardwareDevice};
 use asciiflow_core::{CapabilitySupport, Error, Result, VideoCodec};
 use std::{
-    ffi::{CStr, CString},
+    ffi::CStr,
     path::{Path, PathBuf},
     ptr::{self, NonNull},
 };
@@ -191,17 +191,16 @@ pub fn probe_vaapi_build() -> VaapiBuildCapabilities {
         }
         device |= kind == ffi::AVHWDeviceType::AV_HWDEVICE_TYPE_VAAPI;
     }
-    let name = CString::new("h264_vaapi").expect("literal has no NUL");
-    let h264_encoder = !unsafe { ffi::avcodec_find_encoder_by_name(name.as_ptr()) }.is_null();
-    let hevc_name = CString::new("hevc_vaapi").expect("literal has no NUL");
-    let hevc_encoder = !unsafe { ffi::avcodec_find_encoder_by_name(hevc_name.as_ptr()) }.is_null();
-    let av1_name = CString::new("av1_vaapi").expect("literal has no NUL");
-    let av1_encoder = !unsafe { ffi::avcodec_find_encoder_by_name(av1_name.as_ptr()) }.is_null();
+    let h264_encoder =
+        !unsafe { ffi::avcodec_find_encoder_by_name(c"h264_vaapi".as_ptr()) }.is_null();
+    let hevc_encoder =
+        !unsafe { ffi::avcodec_find_encoder_by_name(c"hevc_vaapi".as_ptr()) }.is_null();
+    let av1_encoder =
+        !unsafe { ffi::avcodec_find_encoder_by_name(c"av1_vaapi".as_ptr()) }.is_null();
     let h264_decoder =
         !unsafe { ffi::avcodec_find_decoder(ffi::AVCodecID::AV_CODEC_ID_H264) }.is_null();
-    let software_name = CString::new("libx264").expect("literal has no NUL");
     let software_h264_encoder =
-        !unsafe { ffi::avcodec_find_encoder_by_name(software_name.as_ptr()) }.is_null();
+        !unsafe { ffi::avcodec_find_encoder_by_name(c"libx264".as_ptr()) }.is_null();
     VaapiBuildCapabilities {
         device,
         h264_decoder,

@@ -25,7 +25,7 @@ configure=(./configure --prefix="$prefix" --libdir="$prefix/lib"
   --toolchain=msvc --arch=x86_64 --target-os=win64
   --enable-shared --disable-static --disable-gpl --disable-nonfree
   --disable-version3 --disable-autodetect --disable-doc --disable-debug
-  --disable-avdevice --enable-avfilter --disable-filters --disable-network
+  --disable-avdevice --enable-avfilter --disable-filters --disable-network --enable-swresample
   --enable-w32threads --enable-mediafoundation --enable-d3d11va
   --disable-encoders --enable-encoder=h264_mf
   --disable-decoders --enable-decoder=h264,hevc,aac,vp8,vp9,mpeg4,mp3,mp3float,opus,vorbis

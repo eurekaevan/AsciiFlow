@@ -27,9 +27,13 @@ data fail closed. PQ outputs retain PQ/BT.2020 limited signal and deliberately
 do not clone or recompute source mastering/CLL metadata. Subtitle streams,
 video titles and container attachments are deliberately omitted, not preserved.
 
-Qualified software input scope: H.264 8-bit 4:2:0, HEVC Main 8-bit 4:2:0,
-and AV1 Main 8-bit 4:2:0. Codec identity comes from probing; no input-codec flag
-is needed. The output extension selects MP4 (`.mp4`) or Matroska (`.mkv`);
+Retained software input qualification covers H.264 8-bit 4:2:0, HEVC Main
+8-bit 4:2:0, and AV1 Main 8-bit 4:2:0. Additional software SDR regressions cover
+MPEG-4 Part 2/MP3 AVI, VP8/Vorbis WebM and VP9/Opus WebM; their exact
+[fixture and timing contract](../tests/fixtures/containers/README.md) does not
+qualify other profiles, colors or hardware routes. Codec identity comes from
+probing; no input-codec flag is needed. The output extension selects MP4 (`.mp4`)
+or Matroska (`.mkv`);
 both default to H.264 8-bit. Output container selection does not change the
 video decode/render/re-encode pipeline. The GUI suggests MP4 by default.
 Matroska output regression coverage is separate from the retained MP4 hardware
@@ -50,7 +54,7 @@ input to Main10 is likewise outside the production contract.
 `--decode software|vaapi|auto` applies to the detected codec. Explicit VAAPI
 never substitutes a software decoder.
 
-The common FFmpeg decoder handles all three codecs, including display-order PTS,
+The common FFmpeg decoder handles the admitted codecs, including display-order PTS,
 delayed frames and EOF drain. Software selection uses codec-ID discovery; VAAPI
 selection enumerates matching decoders and their hardware configurations (the
 default AV1 software decoder need not support VAAPI). Every decoded frame is

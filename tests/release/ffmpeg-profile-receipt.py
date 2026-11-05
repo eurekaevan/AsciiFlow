@@ -43,15 +43,16 @@ def main():
                for path in closure), closure
     # Fresh child with the exact dependency search path; ctypes must not inherit
     # previously loaded host libav* from an in-process comparison probe.
-    code = '''import ctypes,json
+    code = '''import ctypes,json,pathlib,sys
 result={}
-for component in ["avutil","avcodec","avformat"]:
- lib=ctypes.CDLL("lib"+component+".so")
+prefix=pathlib.Path(sys.argv[1])
+for component in ["avutil","avcodec","avformat","swscale","swresample"]:
+ lib=ctypes.CDLL(str(prefix/"lib"/("lib"+component+".so")))
  license=getattr(lib,component+"_license");license.restype=ctypes.c_char_p
  version=getattr(lib,component+"_version");version.restype=ctypes.c_uint
  result[component]={"license":license().decode(),"version_integer":version()}
 print(json.dumps(result))'''
-    receipt["reported_licenses"] = json.loads(run(["python3", "-c", code]))
+    receipt["reported_licenses"] = json.loads(run(["python3", "-c", code, prefix]))
     assert all(v["license"] == "LGPL version 2.1 or later"
                for v in receipt["reported_licenses"].values())
     required = json.loads((Path(__file__).with_name("required-ffmpeg-capabilities.json")).read_text())["production"]

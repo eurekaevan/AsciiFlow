@@ -2,6 +2,10 @@
 
 Status: **Completed**. Final evidence reviewed on 2026-10-04.
 This retains tested compatibility boundaries, not a future development plan.
+This frozen record predates the later MKV/AVI/WebM input and Matroska output
+regressions. See the [current input/output guide](../README.md#input-formats)
+and [support contract](production-support.md) for those additions; they do not
+rewrite this record's strict metadata and timing results.
 
 The [durable closure receipt](../tests/corpus/compatibility-qualification.json) records the
 fixed binary, production source inventory, tools/device, exact commands, source
@@ -110,7 +114,7 @@ registered Unqualified limit cannot mask their loss.
 | 15 | Ordinary MP4 | Qualified only exact reviewed source/request tuples; actual demux/decode/encode/mux/decode-back completed. |
 | 16 | Fragmented MP4 | Video-only and AAC fragmented cases pass; fast-start MP4 also passes. |
 | 17 | Matroska | Video-only H.264 converts but broad Matroska qualification withheld. Four AAC cases and FLAC retain precise strict-oracle limitations. |
-| 18 | Other containers | MOV H.264/AAC remains Unqualified because missing language becomes und; no non-MP4 output support added. |
+| 18 | Other containers | MOV H.264/AAC remains Unqualified because missing language becomes und; no non-MP4 output support was added by this qualification. |
 | 19 | 1-frame | 1 decoded/output frame, complete EOF drain and decode-back pass. |
 | 20 | 2-frame | 2 decoded/output frames, complete EOF drain and decode-back pass. |
 | 21 | 3-frame | 3 decoded/output frames, complete EOF drain and decode-back pass. |
