@@ -2,20 +2,20 @@
 # Isolated official release dependency; never modifies system libraries.
 set -euo pipefail
 if [[ $# != 3 ]]; then
-  echo "usage: $0 FFmpeg-8.1.3.tar.xz DEVEL_USR NEW_WORK_DIRECTORY" >&2
+  echo "usage: $0 FFmpeg-8.1.4.tar.xz DEVEL_USR NEW_WORK_DIRECTORY" >&2
   exit 2
 fi
 archive=$(realpath "$1")
 devel=$(realpath "$2")
 work=$(realpath -m "$3")
-test "$(sha256sum "$archive" | cut -d' ' -f1)" = 7138d28c96d9d3e3af4ee3d8cad72741f8ffb40da90c1112235dea3ecd3178a3
+test "$(sha256sum "$archive" | cut -d' ' -f1)" = 8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
 test ! -e "$work"
 mkdir -p "$work"
 tar -xf "$archive" -C "$work"
 prefix="$work/sysroot"
 multiarch=$(cc -dumpmachine)
 export PKG_CONFIG_PATH="$devel/lib/$multiarch/pkgconfig:$devel/lib64/pkgconfig:$devel/lib/pkgconfig:$devel/share/pkgconfig"
-cd "$work/ffmpeg-8.1.3"
+cd "$work/ffmpeg-8.1.4"
 configure=(./configure --prefix="$prefix" --libdir="$prefix/lib"
   --enable-shared --disable-static --disable-gpl --disable-nonfree
   --disable-version3 --disable-autodetect --disable-doc --disable-debug

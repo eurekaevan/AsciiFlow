@@ -15,7 +15,7 @@ jobs:
       release_date: ${{ steps.release.outputs.release_date }}
       release_commit: ${{ steps.release.outputs.release_commit }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set and validate release date
         id: release
         env:
@@ -39,10 +39,10 @@ jobs:
     env:
       RELEASE_DATE: ${{ needs.prepare.outputs.release_date }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.release_commit }}
-      - uses: dtolnay/rust-toolchain@1.99.0
+      - uses: dtolnay/rust-toolchain@1.100.1
         with:
           components: rust-docs
       - name: Install build and verification dependencies
@@ -52,17 +52,17 @@ jobs:
       - name: Build and verify release archive
         shell: bash
         run: |
-          archive="$RUNNER_TEMP/ffmpeg-8.1.3.tar.xz"
-          curl --fail --location --retry 3 --output "$archive" https://ffmpeg.org/releases/ffmpeg-8.1.3.tar.xz
+          archive="$RUNNER_TEMP/ffmpeg-8.1.4.tar.xz"
+          curl --fail --location --retry 3 --output "$archive" https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz
           bash scripts/package-linux-release.sh "$archive" "$RUNNER_TEMP/asciiflow-release"
       - name: Retain FFmpeg build diagnostics on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-x86_64-build-diagnostics
           path: ${{ runner.temp }}/asciiflow-release/ffmpeg/*.log
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-x86_64-lgpl
           path: ${{ runner.temp }}/asciiflow-release/dist/*
@@ -74,10 +74,10 @@ jobs:
     env:
       RELEASE_DATE: ${{ needs.prepare.outputs.release_date }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.release_commit }}
-      - uses: dtolnay/rust-toolchain@1.99.0
+      - uses: dtolnay/rust-toolchain@1.100.1
         with:
           components: rust-docs
       - uses: ilammy/msvc-dev-cmd@v1
@@ -96,17 +96,17 @@ jobs:
           LIBCLANG_PATH: C:\Program Files\LLVM\bin
         shell: pwsh
         run: |
-          $archive = Join-Path $env:RUNNER_TEMP 'ffmpeg-8.1.3.tar.xz'
-          Invoke-WebRequest https://ffmpeg.org/releases/ffmpeg-8.1.3.tar.xz -OutFile $archive
+          $archive = Join-Path $env:RUNNER_TEMP 'ffmpeg-8.1.4.tar.xz'
+          Invoke-WebRequest https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz -OutFile $archive
           ./scripts/package-windows-release.ps1 $archive (Join-Path $env:RUNNER_TEMP 'asciiflow-release')
       - name: Retain Windows build diagnostics on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-x86_64-build-diagnostics
           path: ${{ runner.temp }}/asciiflow-release/**/*.log
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-x86_64-lgpl
           path: ${{ runner.temp }}/asciiflow-release/dist/*
@@ -118,7 +118,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.release_commit }}
       - name: Create or verify release tag
@@ -140,11 +140,11 @@ jobs:
             git tag "$RELEASE_TAG" "$RELEASE_COMMIT"
             git push origin "refs/tags/$RELEASE_TAG"
           fi
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: linux-x86_64-lgpl
           path: dist/linux
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: windows-x86_64-lgpl
           path: dist/windows

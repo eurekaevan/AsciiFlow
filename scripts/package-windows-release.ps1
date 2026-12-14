@@ -127,8 +127,8 @@ $rustSysroot = & rustc --print sysroot
 if ($LASTEXITCODE -ne 0) { throw 'Cannot locate Rust standard-library notices' }
 Copy-Item (Join-Path $rustSysroot 'share\doc\rust\COPYRIGHT-library.html') (Join-Path $package 'notices\rust-std')
 Copy-Item (Join-Path $rustSysroot 'share\doc\rust\licenses') (Join-Path $package 'notices\rust-std') -Recurse
-Copy-Item $archive (Join-Path $package 'sources\ffmpeg-8.1.3.tar.xz')
-Copy-Item (Join-Path $work 'ffmpeg\ffmpeg-8.1.3\COPYING.LGPLv2.1') (Join-Path $package 'notices')
+Copy-Item $archive (Join-Path $package 'sources\ffmpeg-8.1.4.tar.xz')
+Copy-Item (Join-Path $work 'ffmpeg\ffmpeg-8.1.4\COPYING.LGPLv2.1') (Join-Path $package 'notices')
 Invoke-Checked git @('archive', '--format=tar.gz', "--prefix=asciiflow-$releaseDate/", '-o', (Join-Path $package "sources\asciiflow-$releaseDate.tar.gz"), 'HEAD')
 Copy-Item third_party/ffmpeg/scripts/build-windows-lgpl.sh, scripts/package-windows-release.ps1 (Join-Path $package 'build')
 foreach ($file in @('configure-command.txt', 'compiler.txt', 'source.sha256', 'license.txt', 'buildconf.txt')) {
@@ -181,7 +181,7 @@ Invoke-Checked python @('-c', $nativeNotices, $package)
 @'
 # Corresponding source
 
-FFmpeg 8.1.3 is unmodified; its exact archive, LGPL text and build recipe are included.
+FFmpeg 8.1.4 is unmodified; its exact archive, LGPL text and build recipe are included.
 The application source archive contains the exact compiled commit and Cargo.lock.
 The locked freetype-sys and libz-sys crate archives contain the embedded native
 FreeType, libpng and zlib source. See ../notices/native for their attribution.
@@ -265,7 +265,7 @@ Copy-Item (Join-Path $work 'runtime-check.json'), (Join-Path $work 'software-rej
 @"
 Windows x86_64 official LGPL package. Release date: $releaseDate.
 
-Includes the CLI and graphical application, FFmpeg 8.1.3 DLLs, exact corresponding sources and third-party notices.
+Includes the CLI and graphical application, FFmpeg 8.1.4 DLLs, exact corresponding sources and third-party notices.
 Launch asciiflow-gui.exe for the English single-job interface. A desktop with
 OpenGL support is required for the graphical application.
 Requires Windows 10/11 Media Foundation, a compatible H.264 hardware encoder and

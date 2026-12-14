@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "release_profile": "lgpl-prebuilt",
-  "ffmpeg_version": "8.1.3",
+  "ffmpeg_version": "8.1.4",
   "source_of_truth": "tests/support/production-support-v1.json",
   "derivation": "Base supported and conditionally supported production paths, constrained by release_profiles.lgpl-prebuilt. Unqualified input containers are not promoted by compiling their demuxers.",
   "production": {
@@ -18,7 +18,7 @@
     "bitstream_filters": ["aac_adtstoasc"],
     "pixel_formats": ["vaapi", "drm_prime", "nv12", "p010le", "yuv420p", "yuv420p10le"],
     "hardware_contexts": ["vaapi", "drm"],
-    "libraries": ["avcodec", "avformat", "avutil", "swscale"],
+    "libraries": ["avcodec", "avformat", "avutil", "swscale", "swresample"],
     "permitted_external_libraries": ["libva", "libdrm", "libdav1d"]
   },
   "excluded": {
@@ -53,8 +53,8 @@
     "audio": "crates/asciiflow-media/src/ffmpeg/audio.rs discover_audio_streams, codec-parameter cloning and packet ownership; no audio avcodec_send_frame/encoder path",
     "software_pixel_conversion": "crates/asciiflow-media/src/ffmpeg/decoder.rs sws_getContext/sws_scale",
     "interop": "crates/asciiflow-media/src/ffmpeg/hwframes.rs and hwdevice.rs; DRM PRIME import/export in asciiflow-interop",
-    "aac_filter": "FFmpeg 8.1.3 libavformat/movenc.c mov_check_bitstream automatically requests aac_adtstoasc where needed",
-    "software_av1": "FFmpeg 8.1.3 libavcodec/av1dec.c native av1 decoder returns ENOSYS without hardware acceleration; BSD libdav1d supplies retained software AV1 decode",
+    "aac_filter": "FFmpeg 8.1.4 libavformat/movenc.c mov_check_bitstream automatically requests aac_adtstoasc where needed",
+    "software_av1": "FFmpeg 8.1.4 libavcodec/av1dec.c native av1 decoder returns ENOSYS without hardware acceleration; BSD libdav1d supplies retained software AV1 decode",
     "retained_generators": ["tests/baselines/media/generate-post-polarity-v2.sh", "tests/baselines/media/generate-pq-production-v1.sh", "tests/baselines/media/generate-hdr-to-sdr-production-v1.sh"]
   }
 }

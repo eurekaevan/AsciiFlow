@@ -25,7 +25,7 @@ upstream licenses or relax collection checks for other packages.
 
 ## Official LGPL prebuilt release
 
-The `lgpl-prebuilt` release uses exact FFmpeg 8.1.3 shared libraries built with
+The `lgpl-prebuilt` release uses exact FFmpeg 8.1.4 shared libraries built with
 GPL, nonfree and version3 disabled. Its license must be attested by the actual
 FFmpeg executable and avcodec_license()/avformat_license(), not configure flags
 alone. This FFmpeg is LGPL-2.1-or-later; AsciiFlow's own sources remain MIT.

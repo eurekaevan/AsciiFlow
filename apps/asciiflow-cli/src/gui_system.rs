@@ -43,7 +43,7 @@ pub(super) fn install_ui_font(ctx: &egui::Context) -> anyhow::Result<()> {
     }
     ctx.set_fonts(fonts);
     let size = system?;
-    ctx.style_mut(|style| {
+    ctx.all_styles_mut(|style| {
         // Keep the existing hierarchy while matching the system's body text size.
         let previous = style.text_styles[&egui::TextStyle::Body].size;
         for font in style.text_styles.values_mut() {
@@ -312,10 +312,12 @@ mod tests {
         let (_, expected_size) = system_ui_font().unwrap();
         install_ui_font(&ctx).unwrap();
         assert!(
-            (ctx.style().text_styles[&egui::TextStyle::Body].size - expected_size).abs() < 0.00001
+            (ctx.style_of(ctx.theme()).text_styles[&egui::TextStyle::Body].size - expected_size)
+                .abs()
+                < 0.00001
         );
-        let _ = ctx.run(Default::default(), |ctx| {
-            ctx.fonts(|fonts| {
+        ctx.run_ui(Default::default(), |ui| {
+            ui.fonts_mut(|fonts| {
                 for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
                     let font = egui::FontId::new(16.0, family);
                     for character in "中文測試视频.mp4".chars() {
@@ -323,6 +325,7 @@ mod tests {
                     }
                 }
             });
-        });
+        })
+        .drop_without_applying_deltas();
     }
 }

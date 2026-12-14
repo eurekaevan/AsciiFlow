@@ -1,8 +1,8 @@
 # Official date-tagged LGPL releases
 
 The **Release LGPL** workflow builds Linux x86_64 and Windows x86_64 packages
-from one exact commit and one `YYYY-MM-DD` date. Both use Rust 1.99.0 and
-FFmpeg 8.1.3 with GPL, nonfree and version3 disabled. macOS and ARM packages
+from one exact commit and one `YYYY-MM-DD` date. Both use Rust 1.100.1 and
+FFmpeg 8.1.4 with GPL, nonfree and version3 disabled. macOS and ARM packages
 are not currently produced. Each archive includes `asciiflow` and the
 `asciiflow-gui` desktop application (with `.exe` on Windows).
 
@@ -11,6 +11,22 @@ implementation and packaging workflow are new: neither an actual Windows build
 nor real Windows hardware conversion has been verified on the current Linux
 development host. A configured CI gate is not a successful Windows release
 receipt, and Linux hardware qualification does not apply to Windows.
+
+The release and CI builds pin FFmpeg 8.1.4. The developer build pins 9.0.3.
+Both preserve the final AAC packet duration of 640 samples in the retained
+`single.mp4` stream-copy regression. A 9.1 upgrade check on 2026-11-21
+observed 1024 samples for that packet even with FFmpeg's own `-c copy`
+command. The stream duration stayed unchanged, but the packet timing violated
+the strict regression contract. Keep this check when testing newer versions.
+
+The `ffmpeg-sys-next` crate has an independent version. Its bindings are
+generated from the selected native FFmpeg headers.
+
+When testing a local FFmpeg build on Linux, check both binaries with
+`ldd` under the intended `LD_LIBRARY_PATH`. A system search path from
+FreeType can cause the linker to select a different FFmpeg major version
+even when `FFMPEG_DIR` selects the correct headers. If the versions differ,
+isolate the native library search paths and rebuild before running tests.
 
 ## Use the Linux package
 
@@ -174,8 +190,8 @@ git push origin 2026-10-11
 
 ## Reproduce and inspect
 
-Both recipes require a clean checkout, Rust 1.99.0 with `rust-docs`, and the
-exact FFmpeg 8.1.3 source archive from ffmpeg.org. The recipes verify its pinned
+Both recipes require a clean checkout, Rust 1.100.1 with `rust-docs`, and the
+exact FFmpeg 8.1.4 source archive from ffmpeg.org. The recipes verify its pinned
 SHA256 before building. Local recipes default to the current UTC date; set
 `RELEASE_DATE=YYYY-MM-DD` to reproduce another archive label. Actions supplies
 the date fixed by the preparation job. `ASCIIFLOW_RELEASE_DATE` embeds that date
@@ -185,7 +201,7 @@ For Linux, use Ubuntu 24.04 with the prerequisites in
 `.github/workflows/release.yml`:
 
 ```sh
-bash scripts/package-linux-release.sh /path/to/ffmpeg-8.1.3.tar.xz /path/to/new-work-directory
+bash scripts/package-linux-release.sh /path/to/ffmpeg-8.1.4.tar.xz /path/to/new-work-directory
 ```
 
 For Windows, use PowerShell 7 with an inherited x64 MSVC developer environment,
@@ -194,7 +210,7 @@ uses `windows-2022`; its exact setup is in the same workflow file. MSYS2 is buil
 tooling; FFmpeg is compiled with MSVC rather than MinGW. Set `MSYS2_ROOT` when
 MSYS2 is outside `C:\msys64`, and `LIBCLANG_PATH` to LLVM's `bin` directory.
 With FFmpeg autodetection disabled, the recipe explicitly enables D3D11VA:
-FFmpeg 8.1.3's Media Foundation encoder uses D3D11 context types whose header
+FFmpeg 8.1.4's Media Foundation encoder uses D3D11 context types whose header
 is conditional on this feature. The device-free profile receipt checks that
 D3D11VA is present; this does not prove GPU execution. Failed configure/build/
 install steps print their log tail in Actions and retain the complete logs in
@@ -206,8 +222,12 @@ directory that its crate archive does not contain. This target-specific,
 space-safe include workaround does not modify either locked crate; its flags
 are retained in the package build record.
 
+The locked Windows sources currently provide FreeType 2.13.2, libpng 1.6.44
+and zlib 1.4. Updating the Rust bindings does not upgrade FreeType or libpng;
+those two sources remain bundled by `freetype-sys` 0.23.0.
+
 ```powershell
-./scripts/package-windows-release.ps1 C:\sources\ffmpeg-8.1.3.tar.xz C:\build\new-release-work
+./scripts/package-windows-release.ps1 C:\sources\ffmpeg-8.1.4.tar.xz C:\build\new-release-work
 ```
 
 Each archive includes exact application and FFmpeg source, recipes,

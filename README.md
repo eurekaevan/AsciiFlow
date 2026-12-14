@@ -138,7 +138,8 @@ and [failure semantics](docs/failure-semantics.md) for precise boundaries.
 
 ## Build and run
 
-Linux development builds need Rust, `clang`/`libclang`, FFmpeg development headers
+Source builds require Rust 1.95 or newer. Linux development builds also need
+`clang`/`libclang`, FFmpeg development headers
 and libraries, FreeType, and Linux `libva`/`libdrm` headers for the hardware
 path. Software H.264 encoding in a developer build requires `libx264`; the
 official `lgpl-prebuilt` profile excludes that route. VAAPI H.264 depends on

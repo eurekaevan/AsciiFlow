@@ -12,24 +12,17 @@ import tomllib
 
 
 # These exact locked releases omit workspace-level license files from their crates.
-# Retain original texts locally; verify the crate-recorded commit and fixed hashes.
+# Retain original texts locally; verify recorded crate identities and text hashes.
 UPSTREAM_NOTICES = {
-    "accesskit-0.17.1": ("AccessKit/accesskit", "405d578cdfd8496ee79020d24cfaac8c29a8a48f", "MIT OR Apache-2.0", {
+    "accesskit-0.25.2": ("AccessKit/accesskit", "6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8", "MIT OR Apache-2.0", {
         "LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
         "LICENSE-APACHE": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
         "LICENSE.chromium": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
     }),
-    "accesskit_winit-0.23.1": ("AccessKit/accesskit", "405d578cdfd8496ee79020d24cfaac8c29a8a48f", "Apache-2.0", {
+    "accesskit_winit-0.34.3": ("AccessKit/accesskit", "6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8", "Apache-2.0", {
         "LICENSE-APACHE": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
     }),
-    "atspi-proxies-0.6.0": ("odilia-app/atspi", "f7976706c3c8cff7117fd50d64b4f14693e81e72", "Apache-2.0 OR MIT", {
-        "LICENSE-APACHE2.txt": "50e6751797c50dedd75ef1b8a0d9e42f5f8472e9fbce91f34718e9f97b0c780a",
-        "LICENSE-MIT.txt": "a94bf521d21b7db984c8b141b6f9341bbedbe24e617c1a55d952f8ef613ef1cd",
-    }),
-    "zbus_xml-4.0.0": ("dbus2/zbus", "25876f399b068749c337374505c35e92dc9e5872", "MIT", {
-        "LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
-    }),
-    "egui-0.31.1": ("emilk/egui", "1669e52a7ccfc3489c1b0999b9ed48894a0b3887", "MIT OR Apache-2.0", {
+    "egui-0.38.0": ("emilk/egui", "21a8dcf42b84f2e8cbdcfd8b2b414488535d0d67", "MIT OR Apache-2.0", {
         "LICENSE-MIT": "95ca92f5f8ea5231f1580b3a2a799e8260af3114b900e1def5355a7f44bcf60c",
         "LICENSE-APACHE": "8173d5c29b4f956d532781d2b86e4e30f83e6b7878dce18c919451d6ba707c90",
     }),
@@ -37,7 +30,7 @@ UPSTREAM_NOTICES = {
         "LICENSE-MIT": "c8167fdeeed46d3f244d3f85c5bf998ce889343691c32be2c61a8bc4b5c08333",
         "LICENSE-APACHE": "10d30a673cd5e9349bdc02aeb48f14b3386d27d0da32df8f0a555d4aa16aa551",
     }),
-    "clipboard-win-5.4.1": ("DoumanAsh/clipboard-win", "3b27cf2bfd1adcfa6e0264eb51c1025ddaf0f342", "BSL-1.0", {
+    "clipboard-win-5.5.0": ("DoumanAsh/clipboard-win", "a71229f8eab05000491982a0e6b4b3e66b3e0c6c", "BSL-1.0", {
         "LICENSE": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
     }),
 }
@@ -84,7 +77,8 @@ def main():
         if name == "epaint_default_fonts":
             # These upstream font notices do not use conventional license names.
             texts.extend(source / relative for relative in (
-                "fonts/Hack-Regular.txt", "fonts/emoji-icon-font-mit-license.txt"))
+                "fonts/Hack-Regular.txt", "fonts/emoji-icon-font-mit-license.txt",
+                "fonts/egui-icons.txt"))
         files = []
         for path in sorted(texts):
             target = destination / path.relative_to(source)
@@ -93,25 +87,26 @@ def main():
             files.append({"path": str(target.relative_to(args.output)),
                           "sha256": hashlib.sha256(target.read_bytes()).hexdigest()})
         upstream = None
-        if name in {"ecolor", "eframe", "egui", "egui-winit", "egui_glow", "emath", "epaint"} and version == "0.31.1":
-            upstream = "egui-0.31.1"
+        if name in {"ecolor", "eframe", "egui", "egui-winit", "egui_glow", "emath", "epaint"} and version == "0.38.0":
+            upstream = "egui-0.38.0"
         elif (name, version) in {
-            ("accesskit", "0.17.1"), ("accesskit_atspi_common", "0.10.1"),
-            ("accesskit_consumer", "0.26.0"), ("accesskit_unix", "0.13.1"),
-            ("accesskit_windows", "0.24.1"),
+            ("accesskit", "0.25.2"), ("accesskit_atspi_common", "0.21.2"),
+            ("accesskit_consumer", "0.39.3"), ("accesskit_unix", "0.24.2"),
+            ("accesskit_windows", "0.35.3"),
         }:
-            upstream = "accesskit-0.17.1"
+            upstream = "accesskit-0.25.2"
         elif (name, version) in {
-            ("profiling", "1.0.18"), ("clipboard-win", "5.4.1"),
-            ("accesskit_winit", "0.23.1"), ("atspi-proxies", "0.6.0"),
-            ("zbus_xml", "4.0.0"),
+            ("profiling", "1.0.18"), ("clipboard-win", "5.5.0"),
+            ("accesskit_winit", "0.34.3"),
         }:
             upstream = f"{name}-{version}"
         if not texts and upstream:
             repository, commit, license_id, expected = UPSTREAM_NOTICES[upstream]
             assert declared == license_id, (name, declared)
             vcs = json.loads((source / ".cargo_vcs_info.json").read_text())
-            assert vcs["git"]["sha1"] == commit, (name, vcs)
+            # The core crate predates the adapters but has identical license texts.
+            crate_commit = "f3026222559c7f5f46d8f25cb7404de68eb149f0" if name == "accesskit" else commit
+            assert vcs["git"]["sha1"] == crate_commit, (name, vcs)
             for filename, digest in expected.items():
                 url = f"https://raw.githubusercontent.com/{repository}/{commit}/{filename}"
                 content = (root / "third_party/rust-licenses" / upstream / filename).read_bytes()
@@ -119,7 +114,8 @@ def main():
                 target = destination / filename
                 target.write_bytes(content)
                 files.append({"path": str(target.relative_to(args.output)),
-                              "sha256": digest, "upstream_url": url})
+                              "sha256": digest, "upstream_url": url,
+                              "crate_commit": crate_commit, "license_source_commit": commit})
         if not files:
             if declared != "WTFPL" or name != "ffmpeg-sys-next":
                 raise RuntimeError(f"no packaged license text for {name} ({declared})")

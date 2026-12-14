@@ -202,7 +202,7 @@ impl App {
         visuals.widgets.active.bg_fill = egui::Color32::from_rgb(32, 112, 124);
         visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(45, 64, 79);
         cc.egui_ctx.set_visuals(visuals);
-        cc.egui_ctx.style_mut(|style| {
+        cc.egui_ctx.all_styles_mut(|style| {
             style.spacing.item_spacing = egui::vec2(10.0, 6.0);
             style.spacing.button_padding = egui::vec2(12.0, 6.0);
             style.spacing.interact_size.y = 32.0;
@@ -564,7 +564,7 @@ impl App {
                 {
                     self.settings.config.font = "builtin-8x8".into();
                     self.settings.font_face_index = None;
-                    ui.memory_mut(|memory| memory.close_popup());
+                    ui.close();
                 }
                 let filter = self.font_filter.to_lowercase();
                 egui::ScrollArea::vertical()
@@ -593,7 +593,7 @@ impl App {
                             {
                                 self.settings.config.font = path.into();
                                 self.settings.font_face_index = Some(font.face_index);
-                                ui.memory_mut(|memory| memory.close_popup());
+                                ui.close();
                             }
                         }
                         if matches == 0 && self.font_scan.is_none() {
@@ -774,8 +774,9 @@ fn choice(
 }
 
 impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
-        self.complete(ctx);
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.complete(&ctx);
         if self
             .location_job
             .as_ref()
@@ -838,20 +839,20 @@ impl eframe::App for App {
                 input
                     .raw
                     .dropped_files
-                    .iter()
-                    .find_map(|file| file.path.clone())
+                    .first()
+                    .map(|file| file.path().to_path_buf())
             });
             if let Some(path) = dropped {
                 self.input(path);
             }
         }
-        egui::TopBottomPanel::top("title")
+        egui::Panel::top("title")
             .frame(
                 egui::Frame::new()
-                    .fill(ctx.style().visuals.panel_fill)
+                    .fill(ui.visuals().panel_fill)
                     .inner_margin(egui::Margin::symmetric(20, 10)),
             )
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 14.0;
                     ui.add(
@@ -869,13 +870,13 @@ impl eframe::App for App {
                     });
                 });
             });
-        egui::TopBottomPanel::bottom("task")
+        egui::Panel::bottom("task")
             .frame(
                 egui::Frame::new()
-                    .fill(ctx.style().visuals.panel_fill)
+                    .fill(ui.visuals().panel_fill)
                     .inner_margin(egui::Margin::symmetric(20, 12)),
             )
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 if let Some(job) = &self.job {
                     let (frames, total) = job
                         .progress
@@ -936,7 +937,7 @@ impl eframe::App for App {
                             )
                             .clicked()
                         {
-                            self.start(ctx, false, frame);
+                            self.start(&ctx, false, frame);
                         }
                         if ui
                             .add_enabled(
@@ -947,7 +948,7 @@ impl eframe::App for App {
                             )
                             .clicked()
                         {
-                            self.start(ctx, true, frame);
+                            self.start(&ctx, true, frame);
                         }
                         if let Some(output) = self.completed_output.clone()
                             && ui
@@ -984,15 +985,15 @@ impl eframe::App for App {
                         }));
                     });
             });
-        egui::SidePanel::left("controls")
+        egui::Panel::left("controls")
             .resizable(false)
-            .exact_width(390.0)
+            .exact_size(390.0)
             .frame(
                 egui::Frame::new()
-                    .fill(ctx.style().visuals.panel_fill)
+                    .fill(ui.visuals().panel_fill)
                     .inner_margin(16.0),
             )
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     ui.add_enabled_ui(self.job.is_none() && !self.closing, |ui| {
                         egui::Frame::group(ui.style())
@@ -1014,7 +1015,7 @@ impl eframe::App for App {
                     .fill(egui::Color32::from_rgb(13, 18, 25))
                     .inner_margin(24.0),
             )
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 ui.heading("Preview canvas");
                 ui.small("CPU preview · 8-bit BT.709 SDR inputs · before output encoding");
                 ui.add_space(10.0);
@@ -1027,7 +1028,7 @@ impl eframe::App for App {
                     }
                     ui.label(&self.preview_description);
                     let available = ui.available_size();
-                    let original = texture.size_vec2();
+                    let original = texture.resolution_vec2();
                     let scale = (available.x / original.x)
                         .min(available.y / original.y)
                         .clamp(0.01, 1.0);
@@ -1186,6 +1187,17 @@ mod tests {
 
     #[test]
     fn dropping_a_new_input_clears_the_previous_destination_and_preview() {
+        // egui now receives a platform-owned file handle rather than a data struct.
+        #[derive(Debug)]
+        struct DroppedPath(PathBuf);
+        impl egui::DroppedFile for DroppedPath {
+            fn path(&self) -> &std::path::Path {
+                &self.0
+            }
+            fn bytes(&self) -> Result<Vec<u8>, String> {
+                std::fs::read(&self.0).map_err(|error| error.to_string())
+            }
+        }
         let ctx = egui::Context::default();
         let mut app = App::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
         app.settings.output = Some("previous.mp4".into());
@@ -1193,14 +1205,12 @@ mod tests {
         app.preview_description = "previous preview".into();
         let path = PathBuf::from("中文 video.mp4");
         let input = egui::RawInput {
-            dropped_files: vec![egui::DroppedFile {
-                path: Some(path.clone()),
-                ..Default::default()
-            }],
+            dropped_files: vec![Arc::new(DroppedPath(path.clone()))],
             ..Default::default()
         };
         let mut frame = eframe::Frame::_new_kittest();
-        let _ = ctx.run(input, |ctx| eframe::App::update(&mut app, ctx, &mut frame));
+        ctx.run_ui(input, |ui| eframe::App::ui(&mut app, ui, &mut frame))
+            .drop_without_applying_deltas();
         assert_eq!(app.settings.input, Some(path));
         assert!(app.settings.output.is_none());
         assert!(app.preview_settings.is_none());
@@ -1339,7 +1349,7 @@ mod tests {
         events: Vec<egui::Event>,
     ) -> egui::FullOutput {
         let frame = eframe::Frame::_new_kittest();
-        ctx.run(
+        let mut output = ctx.run_ui(
             egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
@@ -1348,13 +1358,16 @@ mod tests {
                 events,
                 ..Default::default()
             },
-            |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| {
+            |root| {
+                egui::CentralPanel::default().show(root, |ui| {
                     app.files(ui, &frame);
                     app.settings(ui, &frame);
                 });
             },
-        )
+        );
+        // Headless interaction tests have no renderer to upload these textures.
+        output.textures_delta.clear();
+        output
     }
 
     fn click_appearance_text(ctx: &egui::Context, app: &mut App, text: &str) {
@@ -1405,10 +1418,10 @@ mod tests {
             face_index: 0,
         }];
         click_appearance_text(&ctx, &mut app, "Built-in · 8 × 8");
-        assert!(ctx.memory(|memory| memory.any_popup_open()));
+        assert!(egui::Popup::is_any_open(&ctx));
         click_appearance_text(&ctx, &mut app, "Search installed fonts…");
         assert!(
-            ctx.memory(|memory| memory.any_popup_open()),
+            egui::Popup::is_any_open(&ctx),
             "search must keep the popup open"
         );
         appearance_frame(
@@ -1417,7 +1430,7 @@ mod tests {
             vec![egui::Event::Text("inconsolata".into())],
         );
         click_appearance_text(&ctx, &mut app, "Inconsolata Regular");
-        assert!(!ctx.memory(|memory| memory.any_popup_open()));
+        assert!(!egui::Popup::is_any_open(&ctx));
         assert_eq!(app.font_filter, "inconsolata");
         assert_eq!(app.settings.config.font, path.to_str().unwrap());
         assert_eq!(app.settings.font_face_index, Some(0));
@@ -1547,7 +1560,8 @@ mod tests {
             .events
             .push(egui::ViewportEvent::Close);
         let mut frame = eframe::Frame::_new_kittest();
-        let output = ctx.run(input, |ctx| eframe::App::update(&mut app, ctx, &mut frame));
+        let mut output = ctx.run_ui(input, |ui| eframe::App::ui(&mut app, ui, &mut frame));
+        output.textures_delta.clear();
         assert!(cancellation.is_cancelled());
         assert!(app.closing);
         assert!(
@@ -1569,9 +1583,10 @@ mod tests {
         assert!(app.job.is_none());
         assert!(app.failed);
         assert!(app.status.contains("returned no result"));
-        let output = ctx.run(egui::RawInput::default(), |ctx| {
-            eframe::App::update(&mut app, ctx, &mut frame)
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            eframe::App::ui(&mut app, ui, &mut frame)
         });
+        output.textures_delta.clear();
         assert!(
             output.viewport_output[&egui::ViewportId::ROOT]
                 .commands

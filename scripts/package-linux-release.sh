@@ -50,8 +50,8 @@ python3 scripts/collect-release-notices.py "$package/notices/rust-dependencies" 
 rust_docs="$(rustc --print sysroot)/share/doc/rust"
 cp "$rust_docs/COPYRIGHT-library.html" "$package/notices/rust-std/"
 cp -a "$rust_docs/licenses" "$package/notices/rust-std/"
-cp "$archive" "$package/sources/ffmpeg-8.1.3.tar.xz"
-cp "$work/ffmpeg/ffmpeg-8.1.3/COPYING.LGPLv2.1" "$package/notices/"
+cp "$archive" "$package/sources/ffmpeg-8.1.4.tar.xz"
+cp "$work/ffmpeg/ffmpeg-8.1.4/COPYING.LGPLv2.1" "$package/notices/"
 git archive --format=tar.gz --prefix="asciiflow-$release_date/" -o "$package/sources/asciiflow-$release_date.tar.gz" HEAD
 cp third_party/ffmpeg/scripts/build-lgpl-prebuilt.sh scripts/package-linux-release.sh "$package/build/"
 cp "$work/ffmpeg/"{configure-command.txt,compiler.txt,source.sha256,license.txt,buildconf.txt} "$package/build/"
@@ -66,7 +66,7 @@ cp "$work/ffmpeg-profile.json" "$package/build/"
 cat > "$package/sources/SOURCE.md" <<'SOURCE'
 # Corresponding source
 
-FFmpeg 8.1.3 is unmodified (no patches); its exact upstream archive is included.
+FFmpeg 8.1.4 is unmodified (no patches); its exact upstream archive is included.
 Its SHA256, configure command, compiler identity and build recipe are in ../build/.
 The application archive contains the exact Git commit used to build this package,
 including Cargo.lock, release recipes and verification scripts. Font fixtures
@@ -131,7 +131,7 @@ cat > "$work/dist/RELEASE_NOTES.md" <<NOTES
 Linux x86_64 official LGPL package, built on Ubuntu 24.04 (glibc 2.39 or newer).
 Release date: $release_date.
 
-Includes the CLI and graphical application, FFmpeg 8.1.3 shared libraries, corresponding source and third-party notices.
+Includes the CLI and graphical application, FFmpeg 8.1.4 shared libraries, corresponding source and third-party notices.
 Run ./asciiflow-gui in an X11 or Wayland desktop with OpenGL support.
 The GUI uses English text and supports one conversion job at a time.
 Software H.264 encoding is excluded; a compatible VAAPI GPU and host drivers are required.

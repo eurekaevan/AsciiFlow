@@ -2,14 +2,14 @@
 # Run from MSYS2 with the x64 MSVC developer environment inherited.
 set -euo pipefail
 if [[ $# != 2 ]]; then
-  echo "usage: $0 FFmpeg-8.1.3.tar.xz NEW_WORK_DIRECTORY" >&2
+  echo "usage: $0 FFmpeg-8.1.4.tar.xz NEW_WORK_DIRECTORY" >&2
   exit 2
 fi
 archive=$(realpath "$1")
 work=$(realpath -m "$2")
 [[ $(uname -s) == MSYS* || $(uname -s) == MINGW* ]]
 [[ $(uname -m) == x86_64 ]]
-test "$(sha256sum "$archive" | cut -d' ' -f1)" = 7138d28c96d9d3e3af4ee3d8cad72741f8ffb40da90c1112235dea3ecd3178a3
+test "$(sha256sum "$archive" | cut -d' ' -f1)" = 8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
 test ! -e "$work"
 # MSYS2 also supplies link.exe; prefer the MSVC linker beside cl.exe.
 compiler=$(command -v cl.exe)
@@ -18,7 +18,7 @@ command -v nasm > /dev/null
 mkdir -p "$work"
 tar -xf "$archive" -C "$work"
 prefix="$work/sysroot"
-cd "$work/ffmpeg-8.1.3"
+cd "$work/ffmpeg-8.1.4"
 # mfenc.c uses D3D11 types even for host-memory input. With autodetection off,
 # D3D11VA must be enabled explicitly so its SDK declarations are included.
 configure=(./configure --prefix="$prefix" --libdir="$prefix/lib"
